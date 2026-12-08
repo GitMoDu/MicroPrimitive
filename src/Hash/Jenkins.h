@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "DigestTruncation.h"
 
 namespace MicroPrimitive
 {
@@ -61,11 +62,23 @@ namespace MicroPrimitive
 						return AddShifted<FinalLeft2>(value);
 					}
 
+					template <typename Result> Result DigestTruncated() const
+					{
+						return MicroPrimitive::Hash::Detail::TruncateDigest<Result>(Digest());
+					}
+
 					static State Hash(const void* data, const size_t length)
 					{
 						JenkinsOaat hasher;
 						hasher.Update(data, length);
 						return hasher.Digest();
+					}
+
+					template <typename Result> static Result HashTruncated(const void* data, const size_t length)
+					{
+						JenkinsOaat hasher;
+						hasher.Update(data, length);
+						return hasher.template DigestTruncated<Result>();
 					}
 
 				private:
@@ -134,11 +147,23 @@ namespace MicroPrimitive
 						return Fold(InnerHasher.Digest());
 					}
 
+					template <typename Truncated> Truncated DigestTruncated() const
+					{
+						return MicroPrimitive::Hash::Detail::TruncateDigest<Truncated>(Digest());
+					}
+
 					static Result Hash(const void* data, const size_t length)
 					{
 						FoldedJenkins hasher;
 						hasher.Update(data, length);
 						return hasher.Digest();
+					}
+
+					template <typename Truncated> static Truncated HashTruncated(const void* data, const size_t length)
+					{
+						FoldedJenkins hasher;
+						hasher.Update(data, length);
+						return hasher.template DigestTruncated<Truncated>();
 					}
 
 				private:

@@ -29,6 +29,17 @@ The library includes compiled third-party sources; use an Arduino library build 
 
 ## Hashing
 
+### Truncated output
+
+Integer hashes support `DigestTruncated<T>()` and one-shot `HashTruncated<T>(...)`; the seeded xorshift integer hash provides `HashTruncated<T>(value)`. `T` must be `uint8_t`, `uint16_t`, `uint32_t` or `uint64_t`, no wider than the full result. They return its least-significant bits; Jenkins folded variants are different from truncation. For example:
+
+```cpp
+const uint8_t data[] = { 0x01, 0x02, 0x03 };
+const uint16_t hash = MicroPrimitive::Hash::Jenkins::Hasher32::HashTruncated<uint16_t>(data, sizeof(data));
+```
+
+Xoodyak also supports these typed methods, interpreting the first `sizeof(T)` output bytes in little-endian order. For an arbitrary byte prefix, `DigestTruncated(output, length)` and `HashTruncated(data, length, output, outputLength)` return `bool`; lengths from zero through `DigestSize` are accepted, a null output is valid only at length zero, and invalid output arguments return false without writing. Nonempty input buffers must be valid. Digest operations do not alter the streaming state, including after XOF squeezing. Xoodyak produces only the requested bytes, but integer hashes still compute their full result internally. Shorter outputs increase collision risk, and truncated keyed tags weaken forgery resistance.
+
 ### Jenkins one-at-a-time
 
 `Hash::Jenkins` hashes byte buffers with results of 8, 16, or 32 bits. The 32 bit variant implements Jenkins one-at-a-time; the native 8 and 16 bit variants are experimental. Additional 8 and 16 bit variants XOR-fold a wider digest. All support incremental updates and saved state.

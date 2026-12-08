@@ -33,7 +33,11 @@ namespace SipHashUnitTest
 		for (size_t vector = 0; vector < sizeof(lengths) / sizeof(lengths[0]); ++vector)
 		{
 			const size_t length = lengths[vector];
-			if (Hasher::Hash(key, message, length) != expected[vector])
+			if (Hasher::Hash(key, message, length) != expected[vector] ||
+				Hasher::HashTruncated<uint8_t>(key, message, length) != static_cast<uint8_t>(expected[vector]) ||
+				Hasher::HashTruncated<uint16_t>(key, message, length) != static_cast<uint16_t>(expected[vector]) ||
+				Hasher::HashTruncated<uint32_t>(key, message, length) != static_cast<uint32_t>(expected[vector]) ||
+				Hasher::HashTruncated<uint64_t>(key, message, length) != expected[vector])
 				return false;
 
 			for (size_t split = 0; split <= length; ++split)
@@ -44,7 +48,11 @@ namespace SipHashUnitTest
 				const uint64_t prefix = hasher.Digest();
 				hasher.Update(nullptr, 0);
 				hasher.Update(message + split, length - split);
-				if (hasher.Digest() != expected[vector] || hasher.Digest() != expected[vector])
+				if (hasher.DigestTruncated<uint8_t>() != static_cast<uint8_t>(expected[vector]) ||
+					hasher.DigestTruncated<uint16_t>() != static_cast<uint16_t>(expected[vector]) ||
+					hasher.DigestTruncated<uint32_t>() != static_cast<uint32_t>(expected[vector]) ||
+					hasher.DigestTruncated<uint64_t>() != expected[vector] ||
+					hasher.Digest() != expected[vector] || hasher.Digest() != expected[vector])
 					return false;
 				hasher.Reset(key);
 				if (hasher.Digest() != expected[0])
@@ -103,13 +111,37 @@ namespace XoodyakUnitTest
 		uint8_t output[64];
 		for (size_t i = 0; i < sizeof(message); ++i) message[i] = static_cast<uint8_t>(i);
 
+		Hasher empty;
+		if (empty.DigestTruncated<uint8_t>() != 0xea || empty.DigestTruncated<uint16_t>() != 0x15ea ||
+			empty.DigestTruncated<uint32_t>() != 0x2b2f15eaUL || empty.DigestTruncated<uint64_t>() != 0x4ee2bc472b2f15eaULL ||
+			Hasher::HashTruncated<uint8_t>(nullptr, 0) != 0xea || Hasher::HashTruncated<uint16_t>(nullptr, 0) != 0x15ea ||
+			Hasher::HashTruncated<uint32_t>(nullptr, 0) != 0x2b2f15eaUL ||
+			Hasher::HashTruncated<uint64_t>(nullptr, 0) != 0x4ee2bc472b2f15eaULL) return false;
+		for (size_t length = 0; length <= Hasher::DigestSize; ++length)
+		{
+			memset(output, 0xa5, sizeof(output));
+			if (!empty.DigestTruncated(output, length) || memcmp(output, expected[0], length) != 0 || output[length] != 0xa5) return false;
+			memset(output, 0xa5, sizeof(output));
+			if (!Hasher::HashTruncated(nullptr, 0, output, length) || memcmp(output, expected[0], length) != 0 || output[length] != 0xa5) return false;
+		}
+		memset(output, 0xa5, sizeof(output));
+		if (!empty.DigestTruncated(nullptr, 0) || empty.DigestTruncated(nullptr, 1) ||
+			!Hasher::HashTruncated(nullptr, 0, nullptr, 0) || Hasher::HashTruncated(nullptr, 0, nullptr, 1) ||
+			empty.DigestTruncated(output, Hasher::DigestSize + 1) ||
+			Hasher::HashTruncated(nullptr, 0, output, Hasher::DigestSize + 1) || output[0] != 0xa5) return false;
+		empty.Digest(digest);
+		if (memcmp(digest, expected[0], sizeof(digest)) != 0) return false;
+
 		for (size_t i = 0; i < sizeof(lengths) / sizeof(lengths[0]); ++i)
 		{
 			Serial.print(F("Testing vector length "));
 			Serial.println(lengths[i]);
 			Serial.flush();
 			Hasher::Hash(message, lengths[i], digest);
-			if (memcmp(digest, expected[i], sizeof(digest)) != 0) return false;
+			if (memcmp(digest, expected[i], sizeof(digest)) != 0 ||
+				!Hasher::HashTruncated(message, lengths[i], output, 17) || memcmp(output, expected[i], 17) != 0 ||
+				Hasher::HashTruncated<uint8_t>(message, lengths[i]) != expected[i][0] ||
+				Hasher::HashTruncated<uint16_t>(message, lengths[i]) != static_cast<uint16_t>(expected[i][0] | (static_cast<uint16_t>(expected[i][1]) * 256U))) return false;
 			for (size_t split = 0; split <= lengths[i]; ++split)
 			{
 				Hasher hasher;
@@ -140,6 +172,9 @@ namespace XoodyakUnitTest
 		hasher.Squeeze(output, 15);
 		hasher.Digest(digest);
 		if (memcmp(digest, reference + 15, sizeof(digest)) != 0) return false;
+		uint8_t preview[17];
+		if (!hasher.DigestTruncated(preview, sizeof(preview)) || memcmp(preview, reference + 15, sizeof(preview)) != 0 ||
+			hasher.DigestTruncated<uint16_t>() != static_cast<uint16_t>(reference[15] | (static_cast<uint16_t>(reference[16]) * 256U))) return false;
 		hasher.Squeeze(nullptr, 0);
 		hasher.Update(nullptr, 0);
 		hasher.Squeeze(output + 15, sizeof(output) - 15);

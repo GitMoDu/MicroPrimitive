@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "../../Hash/DigestTruncation.h"
 #include "../../Vendor/lwc-finalists/Xoodyak/xoodyak-hash.h"
 
 namespace MicroPrimitive
@@ -79,6 +80,32 @@ namespace MicroPrimitive
 						xoodyak_hash_finalize(&snapshot, output);
 					}
 
+					// Writes a prefix without changing state; returns false for invalid arguments.
+					bool DigestTruncated(uint8_t* output, const size_t length) const
+					{
+						if (length > DigestSize || (output == nullptr && length != 0)) return false;
+						if (length != 0)
+						{
+							auto snapshot = State;
+							xoodyak_hash_squeeze(&snapshot, output, length);
+						}
+						return true;
+					}
+
+					template <typename Result> Result DigestTruncated() const
+					{
+						static_assert(MicroPrimitive::Hash::Detail::IsDigestInteger<Result>::Value,
+							"Result must be uint8_t, uint16_t, uint32_t or uint64_t");
+						uint8_t bytes[sizeof(Result)];
+						auto snapshot = State;
+						xoodyak_hash_squeeze(&snapshot, bytes, sizeof(bytes));
+						using Arithmetic = decltype(Result{} + 0U);
+						Arithmetic result = 0;
+						for (uint8_t i = 0; i < sizeof(bytes); ++i)
+							result |= Arithmetic{ bytes[i] } << (i * 8);
+						return static_cast<Result>(result);
+					}
+
 					// Advances the XOF stream; output must hold length bytes unless length is zero.
 					void Squeeze(uint8_t* output, const size_t length)
 					{
@@ -91,6 +118,20 @@ namespace MicroPrimitive
 						Hasher hasher;
 						hasher.Update(data, length);
 						hasher.Digest(output);
+					}
+
+					static bool HashTruncated(const void* data, const size_t length, uint8_t* output, const size_t outputLength)
+					{
+						Hasher hasher;
+						hasher.Update(data, length);
+						return hasher.DigestTruncated(output, outputLength);
+					}
+
+					template <typename Result> static Result HashTruncated(const void* data, const size_t length)
+					{
+						Hasher hasher;
+						hasher.Update(data, length);
+						return hasher.template DigestTruncated<Result>();
 					}
 				};
 			}

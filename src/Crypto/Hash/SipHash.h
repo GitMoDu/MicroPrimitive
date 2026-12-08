@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "../../Hash/DigestTruncation.h"
 
 namespace MicroPrimitive
 {
@@ -125,11 +126,23 @@ namespace MicroPrimitive
 						return snapshot.Finalize();
 					}
 
+					template <typename Result> Result DigestTruncated() const
+					{
+						return MicroPrimitive::Hash::Detail::TruncateDigest<Result>(Digest());
+					}
+
 					static uint64_t Hash(const uint8_t* key, const void* data, const size_t length)
 					{
 						Hasher hasher(key);
 						hasher.Update(data, length);
 						return hasher.Digest();
+					}
+
+					template <typename Result> static Result HashTruncated(const uint8_t* key, const void* data, const size_t length)
+					{
+						Hasher hasher(key);
+						hasher.Update(data, length);
+						return hasher.template DigestTruncated<Result>();
 					}
 
 				private:

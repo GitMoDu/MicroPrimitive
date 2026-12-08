@@ -2,6 +2,7 @@
 #define _MICRO_PRIMITIVE_HASH_SEEDED_XOR_SHIFT_HASH_h
 
 #include <stdint.h>
+#include "DigestTruncation.h"
 
 namespace MicroPrimitive
 {
@@ -37,6 +38,11 @@ namespace MicroPrimitive
 					State Hash(const State value) const
 					{
 						return Mix(static_cast<State>(MixedSeed ^ Prepare(value)));
+					}
+
+					template <typename Result> Result HashTruncated(const State value) const
+					{
+						return MicroPrimitive::Hash::Detail::TruncateDigest<Result>(Hash(value));
 					}
 
 				private:

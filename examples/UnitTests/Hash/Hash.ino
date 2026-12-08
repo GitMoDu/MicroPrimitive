@@ -29,6 +29,26 @@ namespace HashUnitTest
 	uint8_t Bytes[128];
 	volatile uint32_t ResultSink;
 
+	template <typename Hasher, typename Result>
+	bool TestTruncatedJenkins()
+	{
+		const char message[] = "abc";
+		const auto expected = static_cast<Result>(Hasher::Hash(message, 3));
+		Hasher hasher;
+		hasher.Update(message, 1);
+		hasher.template DigestTruncated<Result>();
+		hasher.Update(message + 1, 2);
+		return hasher.template DigestTruncated<Result>() == expected &&
+			Hasher::template HashTruncated<Result>(message, 3) == expected;
+	}
+
+	template <typename Hasher, typename State, typename Result>
+	bool TestTruncatedInteger(const State seed, const State value)
+	{
+		const Hasher hasher(seed);
+		return hasher.template HashTruncated<Result>(value) == static_cast<Result>(hasher.Hash(value));
+	}
+
 	template <typename Hasher>
 	bool Test(const __FlashStringHelper* name, uint32_t expected)
 	{
@@ -190,6 +210,30 @@ namespace HashUnitTest
 		for (size_t i = 0; i < sizeof(Bytes); ++i)
 		{
 			Bytes[i] = static_cast<uint8_t>(i * 37U + 11U);
+		}
+		if (!TestTruncatedJenkins<Jenkins8, uint8_t>() ||
+			!TestTruncatedJenkins<Jenkins8Fold16, uint8_t>() ||
+			!TestTruncatedJenkins<Jenkins8Fold32, uint8_t>() ||
+			!TestTruncatedJenkins<Jenkins16, uint8_t>() ||
+			!TestTruncatedJenkins<Jenkins16, uint16_t>() ||
+			!TestTruncatedJenkins<Jenkins16Fold32, uint8_t>() ||
+			!TestTruncatedJenkins<Jenkins16Fold32, uint16_t>() ||
+			!TestTruncatedJenkins<Jenkins32, uint8_t>() ||
+			!TestTruncatedJenkins<Jenkins32, uint16_t>() ||
+			!TestTruncatedJenkins<Jenkins32, uint32_t>() ||
+			!TestTruncatedInteger<SeededXorShiftHash8, uint8_t, uint8_t>(0xf0, 0x10) ||
+			!TestTruncatedInteger<SeededXorShiftHash16, uint16_t, uint8_t>(0xdef0, 0x3210) ||
+			!TestTruncatedInteger<SeededXorShiftHash16, uint16_t, uint16_t>(0xdef0, 0x3210) ||
+			!TestTruncatedInteger<SeededXorShiftHash32, uint32_t, uint8_t>(0x9abcdef0UL, 0x76543210UL) ||
+			!TestTruncatedInteger<SeededXorShiftHash32, uint32_t, uint16_t>(0x9abcdef0UL, 0x76543210UL) ||
+			!TestTruncatedInteger<SeededXorShiftHash32, uint32_t, uint32_t>(0x9abcdef0UL, 0x76543210UL) ||
+			!TestTruncatedInteger<SeededXorShiftHash64, uint64_t, uint8_t>(0x123456789abcdef0ULL, 0xfedcba9876543210ULL) ||
+			!TestTruncatedInteger<SeededXorShiftHash64, uint64_t, uint16_t>(0x123456789abcdef0ULL, 0xfedcba9876543210ULL) ||
+			!TestTruncatedInteger<SeededXorShiftHash64, uint64_t, uint32_t>(0x123456789abcdef0ULL, 0xfedcba9876543210ULL) ||
+			!TestTruncatedInteger<SeededXorShiftHash64, uint64_t, uint64_t>(0x123456789abcdef0ULL, 0xfedcba9876543210ULL))
+		{
+			Serial.println(F("FAIL truncated hash"));
+			return;
 		}
 		if (!Test<Jenkins8>(F("joaat8_native"), 0xef) ||
 			!Test<Jenkins8Fold16>(F("joaat8_fold16"), 0xdf) ||
