@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="720" viewBox="0 0 1600 720">
+  <defs>
+    <linearGradient id="board" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#102c49"/>
+      <stop offset=".5" stop-color="#0b2138"/>
+      <stop offset="1" stop-color="#081b2e"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#f2d89e"/>
+      <stop offset=".45" stop-color="#c5a36b"/>
+      <stop offset="1" stop-color="#e4cb98"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#bfa673" stroke-opacity=".055"/>
+      <circle cx="0" cy="0" r="1.5" fill="#d2b582" fill-opacity=".15"/>
+    </pattern>
+    <pattern id="pads" width="34" height="18" patternUnits="userSpaceOnUse">
+      <rect x="3" y="3" width="22" height="12" rx="2" fill="#ae9165"/>
+      <rect x="6" y="4" width="16" height="10" rx="1" fill="#17283a"/>
+      <path d="M7 5H21M7 13H21" stroke="#e2c793" stroke-opacity=".6"/>
+    </pattern>
+    <g id="via">
+      <circle r="5" fill="#d2b37b"/>
+      <circle r="2.6" fill="#10283d"/>
+    </g>
+    <g id="letter-m"><path d="M0 64V0L20 31 40 0V64"/></g>
+    <g id="letter-p"><path d="M0 64V0H30L40 10V25L30 35H0"/></g>
+    <g id="lower-i"><path d="M8 24V64M8 5V8"/></g>
+    <g id="lower-c"><path d="M36 28C32 24 28 23 22 23C9 23 1 31 1 44C1 57 9 65 22 65C28 65 32 64 36 60"/></g>
+    <g id="lower-r"><path d="M1 64V24M1 37C5 28 12 23 24 23"/></g>
+    <g id="lower-o"><path d="M19 23C7 23 1 31 1 44C1 57 7 65 19 65C31 65 37 57 37 44C37 31 31 23 19 23Z"/></g>
+    <g id="lower-m"><path d="M1 64V24M1 35C4 27 9 23 17 23C26 23 29 29 29 38V64M29 35C32 27 37 23 45 23C54 23 57 29 57 38V64"/></g>
+    <g id="lower-t"><path d="M2 24H29M14 9V53C14 61 18 64 26 64H29"/></g>
+    <g id="lower-v"><path d="M1 24L20 64 39 24"/></g>
+    <g id="lower-e"><path d="M2 44H37C37 31 31 23 20 23C8 23 1 31 1 44C1 57 8 65 21 65C27 65 32 63 36 60"/></g>
+  </defs>
+  <rect x="1" y="1" width="1598" height="718" rx="34" fill="#ad8e5e"/>
+  <rect x="8" y="8" width="1584" height="704" rx="27" fill="url(#gold)"/>
+  <rect x="17" y="17" width="1566" height="686" rx="20" fill="url(#board)" stroke="#6b5b40" stroke-width="2"/>
+  <rect x="18" y="18" width="1564" height="684" rx="20" fill="url(#grid)"/>
+  <rect x="32" y="32" width="1536" height="656" rx="14" fill="none" stroke="#cdb17a" stroke-opacity=".45" stroke-width="2"/>
+  <g fill="#071625" stroke="#bd9f70" stroke-width="5">
+    <circle cx="53" cy="53" r="16"/><circle cx="1547" cy="53" r="16"/>
+    <circle cx="53" cy="667" r="16"/><circle cx="1547" cy="667" r="16"/>
+  </g>
+  <g fill="url(#pads)" opacity=".85">
+    <rect x="94" y="38" width="476" height="18"/>
+    <rect x="1050" y="38" width="442" height="18"/>
+    <rect x="94" y="664" width="476" height="18"/>
+    <rect x="1050" y="664" width="442" height="18"/>
+  </g>
+  <g fill="none" stroke="#c7a972" stroke-width="2" opacity=".48">
+    <path d="M73 122H140L174 156H292L323 187H408"/>
+    <path d="M73 139H131L165 173H280L307 200H383"/>
+    <path d="M73 156H120L154 190H250L280 220H357"/>
+    <path d="M73 564H132L169 527H269L298 498H376"/>
+    <path d="M73 581H143L180 544H282L313 513H402"/>
+    <path d="M73 598H154L191 561H294L327 528H431"/>
+    <path d="M1527 118H1454L1420 152H1320L1289 183H1184"/>
+    <path d="M1527 135H1466L1432 169H1334L1300 203H1202"/>
+    <path d="M1527 152H1477L1443 186H1350L1317 219H1223"/>
+    <path d="M1527 566H1460L1426 532H1320L1289 501H1197"/>
+    <path d="M1527 583H1471L1437 549H1333L1300 516H1214"/>
+    <path d="M1527 600H1483L1449 566H1347L1314 531H1238"/>
+    <path d="M590 72V111L619 140H905L930 115V72"/>
+    <path d="M612 72V102L631 121H893L912 102V72"/>
+    <path d="M590 648V609L619 580H905L930 605V648"/>
+    <path d="M612 648V618L631 599H893L912 618V648"/>
+  </g>
+  <g fill="none" stroke="#d7bb83" stroke-width="2" opacity=".65">
+    <path d="M371 264H315L278 227H205"/>
+    <path d="M350 310H255L223 278H160"/>
+    <path d="M350 408H255L223 440H160"/>
+    <path d="M371 455H315L278 492H205"/>
+    <path d="M533 264H591L622 233H683"/>
+    <path d="M553 310H610L640 280H697"/>
+    <path d="M553 408H610L640 438H697"/>
+    <path d="M533 455H591L622 486H683"/>
+  </g>
+  <g fill="none" stroke="#e3c991" stroke-width="2" opacity=".55">
+    <circle cx="452" cy="359" r="177"/>
+    <circle cx="452" cy="359" r="189" stroke-dasharray="3 12"/>
+    <path d="M452 144V188M452 530V574M237 359H281M623 359H667"/>
+  </g>
+  <!-- Three interlocking, distinct building blocks. -->
+  <g stroke="#e3ca98" stroke-width="3" stroke-linejoin="round">
+    <path d="M452 228L510 261 452 294 394 261Z" fill="#d0b179"/>
+    <path d="M394 261L452 294V361L394 328Z" fill="#957b55"/>
+    <path d="M510 261L452 294V361L510 328Z" fill="#ae9061"/>
+    <path d="M393 331L451 364 393 397 335 364Z" fill="#d9bf8d"/>
+    <path d="M335 364L393 397V464L335 431Z" fill="#9d8057"/>
+    <path d="M451 364L393 397V464L451 431Z" fill="#b89a69"/>
+    <path d="M511 331L569 364 511 397 453 364Z" fill="#d1b27b"/>
+    <path d="M453 364L511 397V464L453 431Z" fill="#8e7753"/>
+    <path d="M569 364L511 397V464L569 431Z" fill="#a88d61"/>
+  </g>
+  <g fill="none" stroke="#f4ddaa" stroke-width="1.5" opacity=".65">
+    <path d="M405 261L452 287 499 261M405 276V321L442 342M499 276V321L462 342"/>
+    <path d="M346 364L393 390 440 364M346 379V424L383 445M440 379V424L403 445"/>
+    <path d="M464 364L511 390 558 364M464 379V424L501 445M558 379V424L521 445"/>
+  </g>
+  <g fill="#d7bb83">
+    <use href="#via" x="205" y="227"/><use href="#via" x="160" y="278"/>
+    <use href="#via" x="160" y="440"/><use href="#via" x="205" y="492"/>
+    <use href="#via" x="683" y="233"/><use href="#via" x="697" y="280"/>
+    <use href="#via" x="697" y="438"/><use href="#via" x="683" y="486"/>
+    <use href="#via" x="408" y="187"/><use href="#via" x="431" y="528"/>
+    <use href="#via" x="1184" y="183"/><use href="#via" x="1238" y="531"/>
+  </g>
+  <g id="wordmark" transform="translate(750 272) scale(1.1 1)" fill="none" stroke-linecap="square" stroke-linejoin="bevel">
+    <use href="#letter-m" x="0"/><use href="#lower-i" x="51"/>
+    <use href="#lower-c" x="80"/><use href="#lower-r" x="130"/>
+    <use href="#lower-o" x="168"/><use href="#letter-p" x="220"/>
+    <use href="#lower-r" x="274"/><use href="#lower-i" x="312"/>
+    <use href="#lower-m" x="341"/><use href="#lower-i" x="412"/>
+    <use href="#lower-t" x="437"/><use href="#lower-i" x="479"/>
+    <use href="#lower-v" x="508"/><use href="#lower-e" x="562"/>
+  </g>
+  <use href="#wordmark" stroke="#e7cc96" stroke-width="9"/>
+  <use href="#wordmark" stroke="#10283f" stroke-width="6"/>
+  <use href="#wordmark" stroke="#e7cc96" stroke-width="2.5"/>
+  <g font-family="'Liberation Sans',Arial,sans-serif">
+    <path d="M732 373H1435" stroke="#c8aa77" stroke-width="2"/>
+    <path d="M732 373H815" stroke="#ead19e" stroke-width="5"/>
+    <text x="735" y="422" font-size="25" letter-spacing="5" fill="#d0b584">EMBEDDED BUILDING BLOCKS</text>
+    <text x="736" y="470" font-family="monospace" font-size="14" letter-spacing="2" fill="#ad976f" opacity=".8">HASH  /  CHECKSUM  /  ENCODING  /  RANDOM  /  CRYPTO</text>
+  </g>
+  <g fill="#c8aa77" opacity=".7">
+    <circle cx="728" cy="182" r="3"/><circle cx="748" cy="182" r="3"/><circle cx="768" cy="182" r="3"/>
+    <circle cx="1389" cy="546" r="3"/><circle cx="1409" cy="546" r="3"/><circle cx="1429" cy="546" r="3"/>
+  </g>
+  <g font-family="monospace" font-size="12" letter-spacing="2" fill="#c8aa77" opacity=".65">
+    <text x="105" y="97">MP / 01</text>
+    <text x="1386" y="632">C++ / MCU</text>
+  </g>
+</svg>

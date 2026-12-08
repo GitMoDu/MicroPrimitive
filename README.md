@@ -1,4 +1,4 @@
-# MicroPrimitive
+# ![MicroPrimitive banner](media/banner.svg)
 
 Arduino-compatible primitives for embedded applications. Include `<MicroPrimitive.h>` to use the library; types are under the `MicroPrimitive` namespace.
 
