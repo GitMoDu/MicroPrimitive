@@ -1,0 +1,260 @@
+# Performance baselines and historical comparisons
+
+Exported from the local Experimental benchmark workbench archive. The historical comparison descriptions and measurements below describe past captures, not necessarily the workbench's current files. No comparison is active; COBS is approved.
+
+Production demos remain in `examples/<Feature>`. Correctness checks and continuing production performance measurements remain in `examples/Tests/<Feature>`. Once an implementation is selected, compare its future measurements against its own baseline; maintaining external-library rankings is not an ongoing requirement.
+
+## Crypto test baselines
+
+User-provided board captures on 2026-12-08; board, clock, core and compiler settings were not supplied. Compare only with matching build and device settings. These measurements do not measure stack use or establish constant-time behavior.
+
+The combined ECC sketch `examples/Tests/Crypto/Ecc` passed both self-tests. Each timing is total microseconds for four operations, including wrapper validation and the deterministic test RNG callback; the public-key comparison and serial output are outside the timed regions. The RNG is not suitable for production.
+
+| Curve | Key generation | Public key | Shared secret | Result sum |
+|---|---:|---:|---:|---:|
+| P-192 | 4,758,756 | 4,757,284 | 9,520,620 | 1,636 |
+| P-256 | 10,562,140 | 10,559,880 | 21,134,144 | 1,885 |
+
+The Xoodoo SpongePRNG reseed-boundary self-test passed; upstream system entropy was reported unavailable. Generation was timed after initialization without reseeding; the seed is test-only and the result sum can vary with system initialization data.
+
+| Operation | Iterations | Total microseconds | Result sum |
+|---|---:|---:|---:|
+| Generate 16 bytes | 32 | 86,732 | 3,718 |
+
+The Xoodyak hash benchmark times 32 one-shot 16-byte hashes and 32 absorb-16/squeeze-32 operations. No board capture for it is recorded here yet. All totals include relevant timer, loop and status-check overhead.
+
+## Archived COBS comparison methodology
+
+The following documents the retired experiment, not runnable instructions. `CobsComparison.h`, the three `Ref*_Cobs.h` snapshots, their accompanying notices, and `benchmarks/cobs_comparison_regression.cpp` were removed after approval. Reproducing external comparisons would require reconstructing those references. Use `examples/Tests/Encoding` for continuing COBS correctness and self-relative benchmarks; its clean demo remains in `examples/Encoding`. UartInterface's own codec and call sites are untouched.
+
+The comparison had individually disableable UartInterface, PacketSerial and COBS-CPP providers; MicroPrimitive always ran. The reference snapshots were unmodified. At retirement the default production decoder was single-pass; strict validation remained an opt-in.
+
+| Provider | Snapshot | Timed paths |
+|---|---|---|
+| MicroPrimitive | Current `src` | Separate encode/decode; in-place decode including reset copy |
+| UartInterface | 0.3, `b5efe543f3bea0b9b409c851da8d6bd874572986`, `src/Codec/UartCobsCodec.h` | Separate encode/decode, payload <=253 |
+| PacketSerial | Installed 1.4.0, `src/Encoding/COBS.h` | Separate encode/decode; in-place decode including reset copy |
+| COBS-CPP | Installed 1.2.0, `src/cobs.h` | In-place encode/decode including reset copy, payload <=253 |
+
+Common payload lengths are **8, 16, 64, 128 and 253** bytes. Additional **254 and 255**-byte rows exercise multi-block boundaries for MicroPrimitive and PacketSerial only. UartInterface's supported payload maximum is 253. COBS-CPP uses a bounded single-block format and is deliberately kept in the common range; it is not being presented as a general multi-block replacement. UartInterface's original in-place decoder uses overlapping `memcpy`; that non-portable path is excluded without changing the reference. COBS-CPP encodes payload at buffer offset one and decodes with payload retained at offset one; the wrapper accounts for that. An extra leading padding byte keeps its internal `cursor - 1` within allocated storage.
+
+Self-tests check a fixed wire vector, all 256 single-byte payloads, and every payload length 0..255 for three patterns: zero-filled, nonzero (`0x5a`), and mixed (`i * 37 + 11`). Each supported provider must match canonical encoded bytes, decoded payloads and returned lengths. In-place paths and output canaries are checked. Unsupported providers are skipped at the boundary, never called with truncated 8-bit sizes. Only **valid packets** are sent to the references; equal valid output does not imply equal malformed-input handling or capacity checking.
+
+With all providers enabled, the retired harness emitted **186 CSV rows** after `PASS self-test`, followed by `DONE`:
+
+```text
+pattern,algorithm,bytes,encoded_bytes,iterations,total_us,result_sum_hex,output_hash_hex
+```
+
+Each row runs 256 calls. `bytes` is original payload length; `encoded_bytes` excludes a delimiter. `result_sum_hex` sums returned output lengths; `output_hash_hex` is a 32-bit FNV-1a fingerprint of the final output, computed **outside** timing. At the same pattern/length, all encode fingerprints must agree and all decode fingerprints must agree. Each timed call's return length and the final output bytes are checked; a mismatch aborts. The host regression additionally checks all 186 row names, sizes, sums and hashes against an independent encoder.
+
+Timing includes uniform non-inlined wrapper calls, loop/length checks, accumulation and timer overhead; compiler barriers prevent invariant-input hoisting. Separate decode input is prepared outside timing. Every `_inplace_copy` row copies fresh input **inside** each timed call because those codecs destroy their input. This makes them copy-inclusive costs, not pure in-place kernel timings; compare like-labeled paths and do not subtract an estimated copy cost. MicroPrimitive decode now uses the default single-pass mode: structural and capacity checks remain, but there is no payload scan or atomic-failure guarantee. `Decode<true>` retains full validation as an opt-in and is not timed here. The first two archived comparison captures below included full validation; the single-pass capture records the new default separately. No packet delimiter, UART transmission or integrity check is timed. These rows are not directly interchangeable with the older production baseline below because the comparison harness has different checks/call overhead.
+
+The removed snapshots and accompanying notices were confined to the local experiment, never included in production headers. Its retired host regression verified provider output, CSV row shapes and fingerprints with an independent encoder and all provider enable/disable combinations. The production COBS regressions and demos remain; mock-clock host results verify correctness, not speed.
+
+## COBS comparison baseline before block optimization
+
+User-provided AVR capture received 2026-12-08, reporting **16000000 Hz**, all four providers enabled, `PASS provider wire bytes, decoded bytes, empty packets and block boundaries`, `PASS self-test`, all **186** rows, and `DONE`. Returned lengths and fingerprints agree across corresponding provider paths. Exact board/core/compiler/optimization settings and the board build's memory report were not included.
+
+Every number below is **total microseconds for 256 calls**, not us/packet. Columns abbreviate the CSV algorithm names: `M` = MicroPrimitive, `P` = PacketSerial, `U` = UartInterface, `C` = COBS-CPP; `E` = encode, `D` = decode, `IC` = in-place including reset copy. A dash means the provider was deliberately excluded at that size. The patterns, reference snapshots and timing contracts are those documented above.
+
+| Pattern | Bytes | M E | M D | M D IC | P E | P D | P D IC | U E | U D | C E IC | C D IC |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| zero | 8 | 10400 | 13428 | 15040 | 4476 | 8196 | 9812 | 4156 | 11136 | 5228 | 4068 |
+| zero | 16 | 15008 | 23612 | 26252 | 7452 | 14260 | 16896 | 6996 | 19904 | 8716 | 6396 |
+| zero | 64 | 43596 | 84612 | 93432 | 25188 | 50544 | 59368 | 23960 | 72404 | 29544 | 20272 |
+| zero | 128 | 81660 | 165960 | 183032 | 48856 | 98924 | 115988 | 46604 | 142424 | 57328 | 38788 |
+| zero | 253 | 156048 | 324836 | 358000 | 95060 | 193420 | 226580 | 90796 | 279164 | 111580 | 74936 |
+| zero | 254 | 156588 | 326112 | 359396 | 95428 | 194172 | 227460 | - | - | - | - |
+| zero | 255 | 157216 | 327384 | 360800 | 95804 | 194932 | 228344 | - | - | - | - |
+| nonzero | 8 | 8088 | 7656 | 9264 | 5268 | 4620 | 6228 | 4952 | 3432 | 4220 | 2700 |
+| nonzero | 16 | 11028 | 12040 | 14680 | 9012 | 7064 | 9708 | 8560 | 4464 | 6668 | 3836 |
+| nonzero | 64 | 27148 | 38280 | 47104 | 31392 | 21716 | 30540 | 30168 | 10620 | 21324 | 10000 |
+| nonzero | 128 | 48732 | 73268 | 90336 | 61236 | 41264 | 58328 | 58984 | 18828 | 40868 | 18208 |
+| nonzero | 253 | 90932 | 141604 | 174776 | 119520 | 79424 | 112580 | 115252 | 34860 | 79028 | 34228 |
+| nonzero | 254 | 91652 | 143212 | 176636 | 120116 | 80312 | 113724 | - | - | - | - |
+| nonzero | 255 | 92160 | 143760 | 177312 | 120568 | 80616 | 114152 | - | - | - | - |
+| mixed | 8 | 8108 | 7640 | 9248 | 5260 | 4600 | 6212 | 4936 | 3424 | 4208 | 2704 |
+| mixed | 16 | 10988 | 12024 | 14664 | 8996 | 7056 | 9692 | 8540 | 4444 | 6664 | 3824 |
+| mixed | 64 | 27116 | 38268 | 47088 | 31376 | 21704 | 30532 | 30148 | 10608 | 21316 | 9984 |
+| mixed | 128 | 48720 | 73256 | 90316 | 61220 | 41248 | 58312 | 58964 | 18820 | 40856 | 18192 |
+| mixed | 253 | 91188 | 142320 | 175480 | 119400 | 79856 | 113012 | 115140 | 35812 | 79144 | 34376 |
+| mixed | 254 | 91468 | 142864 | 176156 | 119872 | 80164 | 113452 | - | - | - | - |
+| mixed | 255 | 91840 | 143416 | 176832 | 120340 | 80480 | 113880 | - | - | - | - |
+
+At mixed-128, MicroPrimitive encode took 190.31 us/packet versus PacketSerial's 239.14, while decode took 286.16 versus 161.13 (UartInterface: 73.52). MicroPrimitive's all-zero paths were substantially slower. Full validation and different in-place contracts prevent treating these as equal-work rankings. The mixed pattern's first zero is at index **145**, so mixed lengths through 128 have no zero payload bytes; do not describe them as zero-containing workloads.
+
+The current production revision replaces indexed traversal with a single-read pointer encoder and native 8-bit block counter. Decode retains two-pass validation but uses bounded `memchr` scans and nonempty-block `memmove` copies, inspired by UartInterface's block copies while fixing its overlap limitation. No unchecked fast API or reduced validation is introduced. UartInterface itself and all vendor snapshots remain untouched. The standalone Uno compile uses 6280 bytes of flash and 1243 bytes of global RAM (805 remaining), versus the earlier local build's 6266/1243; these are build results, not board performance measurements.
+
+## COBS block-optimization results
+
+User-provided follow-up capture received 2026-12-08 at approximately 00:19 UTC: **16000000 Hz**, all providers enabled, both PASS messages, **186** timing rows and `DONE`. Corresponding returned lengths and output fingerprints match across providers and match the baseline capture. Patterns and benchmark contracts are unchanged. Board/core/compiler/optimization details and the board build's memory report were again not supplied. These are single-run observations, not statistical estimates.
+
+The table retains all **63 MicroPrimitive timings**, in total microseconds for **256 calls**, using the same abbreviations as above. Reference-provider timings remained close to the previous capture; the same-run 128-byte reference values are also recorded below.
+
+| Pattern | Bytes | M E | M D | M D IC |
+|---|---:|---:|---:|---:|
+| zero | 8 | 7628 | 9948 | 11568 |
+| zero | 16 | 9800 | 16784 | 19424 |
+| zero | 64 | 23704 | 57700 | 66524 |
+| zero | 128 | 42212 | 112268 | 129336 |
+| zero | 253 | 78380 | 218828 | 251992 |
+| zero | 254 | 78620 | 219680 | 252976 |
+| zero | 255 | 78944 | 220540 | 253956 |
+| nonzero | 8 | 7632 | 6040 | 7648 |
+| nonzero | 16 | 10444 | 8112 | 10756 |
+| nonzero | 64 | 25804 | 20448 | 29272 |
+| nonzero | 128 | 46356 | 36900 | 53960 |
+| nonzero | 253 | 86548 | 69024 | 102176 |
+| nonzero | 254 | 86916 | 70076 | 103496 |
+| nonzero | 255 | 87272 | 71172 | 104724 |
+| mixed | 8 | 7664 | 6028 | 7636 |
+| mixed | 16 | 10416 | 8088 | 10732 |
+| mixed | 64 | 25772 | 20432 | 29252 |
+| mixed | 128 | 46336 | 36884 | 53940 |
+| mixed | 253 | 86500 | 70432 | 103588 |
+| mixed | 254 | 86772 | 70692 | 103972 |
+| mixed | 255 | 87132 | 70956 | 104364 |
+
+Same-run reference timings at **128 bytes**, total microseconds for 256 calls:
+
+| Pattern | P E | P D | P D IC | U E | U D | C E IC | C D IC |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| zero | 48856 | 98932 | 115992 | 46604 | 142424 | 57328 | 38788 |
+| nonzero | 61228 | 41268 | 58328 | 58988 | 18836 | 40872 | 18212 |
+| mixed | 61216 | 41252 | 58312 | 58972 | 18828 | 40860 | 18196 |
+
+At 128 bytes, relative to the pre-optimization MicroPrimitive capture:
+
+| Path | Before us/packet | After us/packet | Time reduction |
+|---|---:|---:|---:|
+| zero encode | 318.98 | 164.89 | 48.3% |
+| zero decode | 648.28 | 438.55 | 32.4% |
+| mixed encode | 190.31 | 181.00 | 4.9% |
+| mixed decode | 286.16 | 144.08 | 49.7% |
+| mixed decode in-place including copy | 352.80 | 210.70 | 40.3% |
+
+Every measured MicroPrimitive path improved against its matching baseline row. At mixed-128, encode is now 1.32x as fast as PacketSerial and decode 1.12x as fast, while retaining full validation. Decode is still 1.96x slower than UartInterface on this workload; the contracts differ, so that gap cannot be attributed solely to validation without isolating its cost. On zero-128, encode beats both PacketSerial and UartInterface, while decode is about 13.5% slower than PacketSerial and faster than UartInterface. The 8/16-byte paths still lose to PacketSerial. COBS-CPP remains faster at mixed-128 with its distinct copy-inclusive single-block contract. No further algorithm change was made for this capture. COBS was subsequently approved and the comparison harness retired; the results are retained here.
+
+## COBS single-pass default results
+
+User-provided capture received 2026-12-08 at approximately 00:31 UTC: **16000000 Hz**, all providers enabled, both PASS messages, **186** rows and `DONE`. Corresponding lengths and fingerprints agree with the prior captures. Inputs and row schema are unchanged, but MicroPrimitive decode now uses the default single-pass mode, not strict validation. Exact board/core/compiler/optimization details and the board build memory report were not included. These are single-run observations.
+
+All **63 MicroPrimitive timings**, total microseconds for **256 calls**, using the same abbreviations as above:
+
+| Pattern | Bytes | M E | M D | M D IC |
+|---|---:|---:|---:|---:|
+| zero | 8 | 7632 | 9900 | 11512 |
+| zero | 16 | 9800 | 16864 | 19508 |
+| zero | 64 | 23704 | 58552 | 67368 |
+| zero | 128 | 42216 | 114152 | 131216 |
+| zero | 253 | 78384 | 222720 | 255888 |
+| zero | 254 | 78620 | 223596 | 256888 |
+| zero | 255 | 78948 | 224472 | 257884 |
+| nonzero | 8 | 7640 | 4464 | 6072 |
+| nonzero | 16 | 10444 | 5500 | 8140 |
+| nonzero | 64 | 25800 | 11660 | 20484 |
+| nonzero | 128 | 46356 | 19868 | 36928 |
+| nonzero | 253 | 86552 | 35896 | 69052 |
+| nonzero | 254 | 86916 | 36716 | 70124 |
+| nonzero | 255 | 87276 | 37316 | 70852 |
+| mixed | 8 | 7656 | 4452 | 6056 |
+| mixed | 16 | 10416 | 5484 | 8128 |
+| mixed | 64 | 25772 | 11648 | 20464 |
+| mixed | 128 | 46332 | 19860 | 36912 |
+| mixed | 253 | 86500 | 37088 | 70236 |
+| mixed | 254 | 86772 | 37212 | 70496 |
+| mixed | 255 | 87128 | 37352 | 70760 |
+
+Same-run reference timings at **128 bytes**, total microseconds for 256 calls:
+
+| Pattern | P E | P D | P D IC | U E | U D | C E IC | C D IC |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| zero | 48852 | 98928 | 115988 | 46600 | 142428 | 57332 | 38788 |
+| nonzero | 61232 | 41268 | 58328 | 58980 | 18824 | 40872 | 18208 |
+| mixed | 61212 | 41252 | 58312 | 58972 | 18820 | 40856 | 18192 |
+
+At mixed-128, default decode drops from the preceding strict revision's **144.08 to 77.58 us/packet**, a **46.2% time reduction** (and 3.69x as fast as the original 286.16 us baseline). UartInterface takes **73.52 us**, leaving only **5.5%** overhead rather than approximately 2x; PacketSerial takes 161.14 us, making MicroPrimitive **2.08x as fast** on that path. At mixed-253, MicroPrimitive decode takes **144.88 us** versus UartInterface's **139.89 us**, a **3.6%** gap. Those same-run 253-byte reference totals are 35812 us for UartInterface and 79856 us for PacketSerial.
+
+Zero-heavy decode does not benefit: zero-128 goes from **438.55 to 445.91 us/packet**, about **1.7% slower**. Empty blocks had no payload scan to remove, and the single-pass mode instead checks remaining capacity per block; the measurements do not isolate the exact contribution of each instruction. Encoding is effectively unchanged. The remaining small-packet decode gap and zero-heavy block overhead should not be confused with the eliminated payload-scan cost. No new algorithm changes were made for this capture.
+
+## Latest COBS production baseline
+
+User-provided board run, 2026-12-07 at 23:44:40-23:44:45. Output reported `PASS cobs`, `PASS self-test`, and `DONE`. All eight result sums match the host regression. The pasted output does not report CPU/board/core/compiler settings; do not silently assume them from an earlier experiment. Timings are one run, not statistical estimates.
+
+Source: `examples/Tests/Encoding/Encoding.ino`. Payload pattern: byte `i * 37 + 11`, lengths 8, 16, 64 and 128, 256 calls each. Encode and decode use separate buffers. Decode input preparation is outside timing; full validation before writing is included in decode. Calls, loop, status checks and timer overhead are included; serial output is outside timing. No packet delimiter is encoded. `bytes` is the original payload size; the result sum accumulates returned output lengths, not data hashes. This is a production baseline, not a comparison with another COBS library.
+
+```csv
+algorithm,bytes,iterations,total_us,result_sum_hex
+cobs_encode,8,256,8320,900
+cobs_decode,8,256,7420,800
+cobs_encode,16,256,10796,1100
+cobs_decode,16,256,11808,1000
+cobs_encode,64,256,27812,4100
+cobs_decode,64,256,38068,4000
+cobs_encode,128,256,50472,8100
+cobs_decode,128,256,73080,8000
+```
+
+| Payload bytes | Encode us/packet | Decode us/packet |
+|---:|---:|---:|
+| 8 | 32.500000 | 28.984375 |
+| 16 | 42.171875 | 46.125000 |
+| 64 | 108.640625 | 148.703125 |
+| 128 | 197.156250 | 285.468750 |
+
+For continuous improvement: rerun on the same board, clock, toolchain, optimization flags and input pattern; confirm tests/result sums first, then compare matching `total_us` values. Record flash/SRAM use and repeated measurements. Host mock-clock results are not performance evidence.
+
+## Latest completed Jenkins/Fletcher/CRC comparison
+
+User-provided 16 MHz AVR serial capture, 2026-12-07. It reported `CRC references: Rob Tillaart CRC + Frank Boesing FastCRC`, `PASS self-test`, all 116 timing rows, and `DONE`. Board/toolchain/optimization details and memory usage were not included with that timing capture. Earlier build logs targeted Arduino Uno, but that is not a substitute for complete run metadata.
+
+The table preserves every algorithm's **total microseconds for 256 calls** at each payload length from the latest combined capture, not the earlier baseline/revision1 captures. Divide by 256 for us/packet. Inputs used byte `i * 37 + 11`; Fletcher32 word inputs were prepacked little-endian outside timing. All timed lengths were even. Setup, calls, loops, barriers and result accumulation were timed; printing was not. CRC64 used a 64-bit accumulator; other results used 32 bits. CRC profiles were validated using published check vectors and matching reference outputs before timing. These comparisons do not establish equal collision or integrity properties between different algorithms.
+
+| Algorithm | 8 bytes | 16 bytes | 64 bytes | 128 bytes |
+|---|---:|---:|---:|---:|
+| joaat8_native | 3204 | 5204 | 17564 | 34060 |
+| joaat8_fold16 | 9848 | 17112 | 61924 | 121676 |
+| joaat8_fold32 | 22240 | 38464 | 135808 | 265612 |
+| joaat16_native | 9620 | 17080 | 61900 | 121644 |
+| joaat16_fold32 | 22204 | 38444 | 135792 | 265592 |
+| joaat32_native | 22028 | 38248 | 135604 | 265396 |
+| inertia_fletcher16 | 4004 | 7404 | 27460 | 54232 |
+| arduino_fletcher16_function | 23164 | 25572 | 39684 | 58512 |
+| arduino_fletcher16_class | 3448 | 6384 | 23344 | 46036 |
+| inertia_fletcher32_bytes | 4596 | 8028 | 28424 | 55460 |
+| inertia_fletcher32_words | 3960 | 6752 | 23276 | 45160 |
+| arduino_fletcher32_function_words | 22272 | 23716 | 31292 | 41848 |
+| arduino_fletcher32_class_words | 3228 | 5368 | 17792 | 34316 |
+| crc8_autosar_bytewise | 22612 | 44084 | 173108 | 345140 |
+| crc16_ibm3740_bytewise | 10076 | 18708 | 70472 | 139496 |
+| crc16_t10dif_bytewise | 42372 | 82692 | 324500 | 646928 |
+| crc32c_bytewise | 74736 | 146076 | 574088 | 1144768 |
+| crc64_ecma182_bytewise | 251908 | 499792 | 1987004 | 3969964 |
+| robtillaart_crc8_autosar_function | 19288 | 36160 | 137368 | 272324 |
+| robtillaart_crc16_ibm3740_function | 26740 | 50676 | 195584 | 387792 |
+| robtillaart_crc16_t10dif_function | 26576 | 50812 | 195284 | 387624 |
+| robtillaart_crc32c_function | 48944 | 93468 | 354504 | 703568 |
+| robtillaart_crc64_ecma182_function | 210388 | 414352 | 1637320 | 3262576 |
+| robtillaart_crc8_smbus_function | 19356 | 36236 | 137444 | 272396 |
+| robtillaart_crc32_iso_hdlc_function | 49648 | 93876 | 352160 | 704996 |
+| fastcrc_crc8_smbus | 2364 | 4156 | 14208 | 27600 |
+| fastcrc_crc16_ibm3740 | 6960 | 8692 | 23512 | 43280 |
+| fastcrc_crc32_iso_hdlc | 8700 | 12620 | 38708 | 73472 |
+| avrlibc_crc16_ibm3740 | 5024 | 9148 | 33872 | 66848 |
+
+### Providers and conclusions
+
+- MicroPrimitive Jenkins: native8/native16 provisional variants, original Jenkins32, and wider-state XOR folds. Native8 was the cheapest Jenkins path on AVR. Folding retains the wider processing cost.
+- Inertia Fletcher snapshot: `Inertia/src/Components/Core/Checksum/Fletcher.h`, local snapshot at `2cdefa874d29c43e114c3b210673a3c40e800210` with uncommitted source when copied. These are historical reference results, **not measurements of MicroPrimitive's subsequently added production Fletcher implementation**.
+- [Rob Tillaart Fletcher](https://github.com/RobTillaart/Fletcher) 0.1.11: standalone and class paths. Class paths were substantially faster than standalone functions in this run.
+- MicroPrimitive table-free, byte-parallel CRC profiles: AUTOSAR8, IBM3740/CCITT-FALSE16, T10-DIF16, CRC32C and ECMA18264. Generic networks were not competitive; no further generic optimization was justified by this comparison.
+- [Rob Tillaart CRC](https://github.com/RobTillaart/CRC) 1.0.4: parameterized functions for matching profiles plus SMBUS8 and ISO-HDLC32. Its reference bit loops were permitted for this investigation.
+- [Frank Boesing FastCRC](https://github.com/FrankBoesing/FastCRC) 1.44.0, default `CRC_BIGTABLES=1`, AVR software path: LUT-based SMBUS8, `ccitt` seeded for IBM3740, and ISO-HDLC32. ISO-HDLC32 is **not CRC32C**; compare only matching profiles.
+- avr-libc: `<util/crc16.h>` `_crc_xmodem_update`, initial `0xffff`, matches IBM3740 without a LUT.
+
+At 128 bytes, FastCRC IBM3740 took 169.06 us/packet, Arduino Fletcher16 class 179.83, Inertia Fletcher16 211.84, avr-libc IBM3740 261.13, and MicroPrimitive IBM3740 544.91. CRC performance is implementation/platform-dependent; these findings did not make Fletcher and CRC interchangeable. The project retained Jenkins and added production Fletcher as explicit speed/size choices; production correctness and self-relative improvement are tracked separately in `examples/Tests`.
+
+The retired CRC references had incompatible global `FastCRC32` classes, so their vendored declarations and definitions were namespace-isolated. Those files, wrappers, the Inertia comparison snapshot and the obsolete host harness are intentionally no longer retained. Installed sibling libraries and production headers/licenses are untouched. The old comparison cannot be rerun from this cleaned sketch without reconstructing its providers; this archive records results, not a promise of source-level reproducibility.
+
+The previous archive referred to earlier 52-row captures at `benchmarks/avr-16mhz-baseline.csv` and `benchmarks/avr-16mhz-revision1.csv`. Those files were not present in the workspace at export time; they predate the latest combined capture recorded above.
