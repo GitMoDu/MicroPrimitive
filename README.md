@@ -64,6 +64,12 @@ The default decoder checks block structure and capacity but does not reject zero
 
 ## Random generation
 
+### Xoodoo SpongePRNG
+
+`Crypto::Random::Xoodyak::Generator` wraps the vendored Xoodoo-based SpongePRNG. Supply unpredictable, secret seed material to `Seed` before `Generate`; the caller is responsible for entropy quality, seed protection and reseeding with fresh entropy. A device ID or timestamp alone is not a secure seed. Instances cannot be copied; `Clear` and destruction erase their internal state.
+
+`Seed` also invokes the upstream system entropy source, which can use a weak fallback when unavailable. It returns `OkWithoutSystemEntropy` in that case, after mixing the caller's seed; security must then rely on that seed. `Reseed` mixes caller material and resets the upstream public reseed counter; this wrapper relies on the vendored PRNG's counter and 16-byte block accounting. `Generate` returns `ReseedRequired` without writing output when a request would exceed the 16384-byte budget; a smaller request can still use any remaining budget. Each call consumes a multiple of 16 bytes, rounded up, so short requests use the budget faster. A zero-length request does not consume state. Unexpected upstream reseed failure clears the output and generator state and returns `SystemEntropyFailure`.
+
 ### PCG32
 
 `Random::Pcg::Generator32` generates values of 32 bits using a state of 64 bits and an explicitly supplied seed and stream. It is deterministic and supports saving and restoring state. PCG32 is not cryptographically secure and must not be used for keys, tokens, or other security-sensitive randomness.
