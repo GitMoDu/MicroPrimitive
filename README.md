@@ -9,7 +9,7 @@ Arduino-compatible primitives for embedded applications. Include `<MicroPrimitiv
 - **Key agreement:** P-256 and P-192 ECDH using micro-ecc.
 - **Checksums:** Fletcher-16 and Fletcher-32; configurable CRCs and named profiles.
 - **Encoding:** COBS, unsigned LEB128 (ULEB128) and signed LEB128 (SLEB128).
-- **Line coding:** Manchester and 4B/5B.
+- **Line coding:** Manchester, 4B/5B and 8B/10B.
 - **Random generation:** caller-seeded Xoodoo SpongePRNG and non-cryptographic PCG32.
 
 ## Getting started
@@ -94,6 +94,12 @@ The default decoder checks block structure and capacity but does not reject zero
 ### 4B/5B
 
 `LineCoding::FourBFiveB::Codec` encodes bytes into packed, MSB-first data symbols of 5 bits, with zero padding in the last byte. It supports the standard data codebook or a custom codebook and rejects invalid symbols and padding. Framing and physical signaling are outside the codec; it does not provide an integrity check.
+
+### 8B/10B
+
+`LineCoding::EightBTenB::Codec` encodes IBM-style data characters, not control characters or HDMI TMDS. `EncodeSymbol` and `DecodeSymbol` take a byte or 10-bit symbol and an initial `Disparity::Negative` or `Disparity::Positive`; their result includes the symbol or byte in `Value` and `NextDisparity`. The symbol's most significant bit is transmitted first. `Encode` and `Decode` take `(input, length, output, capacity, initialDisparity)` and return status, byte length and next disparity. Use `GetEncodedBufferSize` to size encoded output. Buffers must not overlap. On errors, length is zero and disparity is unchanged; decode may have written a partial output.
+
+Packed buffers use MSB-first symbols and zero tail padding. Their encoded length must describe whole input bytes; decode rejects invalid symbols, incorrect disparity and nonzero padding. Pass the returned disparity to the next chunk, but do not transmit the padding between chunks: only chunks containing a multiple of four input bytes are byte-aligned for concatenation. For other boundaries, pack symbols into a continuous bitstream externally. Control symbols, comma alignment, framing and physical signaling are outside this codec. Invalid-symbol detection is not a substitute for a CRC.
 
 ## Random generation
 

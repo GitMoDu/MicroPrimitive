@@ -73,9 +73,14 @@ namespace ManchesterUnitTest
 #error This benchmark requires a supported compiler memory barrier.
 #endif
 
+#include "EightBTenB.h"
+
 namespace LineCodingUnitTest
 {
-	using FourBFiveB = MicroPrimitive::LineCoding::FourBFiveB::Codec<>;
+	struct FourBFiveB : MicroPrimitive::LineCoding::FourBFiveB::Codec<>
+	{
+		using StatusEnum = MicroPrimitive::LineCoding::FourBFiveB::StatusEnum;
+	};
 	template<bool ReversePolarity = false>
 	using Manchester = MicroPrimitive::LineCoding::Manchester::Codec<ReversePolarity>;
 
@@ -187,7 +192,7 @@ namespace LineCodingUnitTest
 	void Run()
 	{
 		Serial.println(F("MicroPrimitive LineCoding: unit tests and benchmark"));
-		if (!ManchesterUnitTest::Test() || !TestFourBFiveB())
+		if (!ManchesterUnitTest::Test() || !TestFourBFiveB() || !EightBTenBUnitTest::Test())
 		{
 			Serial.println(F("FAIL self-test; benchmark aborted"));
 			return;
@@ -201,6 +206,7 @@ namespace LineCodingUnitTest
 			if (!RunLength<Manchester<>>(F("manchester_encode"), F("manchester_decode"), length) ||
 				!RunLength<FourBFiveB>(F("four_b_five_b_encode"), F("four_b_five_b_decode"), length)) return;
 		}
+		if (!EightBTenBUnitTest::Benchmark()) return;
 		Serial.println(F("DONE"));
 	}
 }

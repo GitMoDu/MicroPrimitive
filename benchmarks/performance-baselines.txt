@@ -61,6 +61,38 @@ sleb128_i32_encode,5,256,13488,500
 sleb128_i32_decode,5,256,17484,0
 ```
 
+## Line coding test baseline
+
+User-provided board capture on 2026-12-08 from `examples/Tests/LineCoding`. Board, clock, core and compiler settings were not supplied; compare only with matching device and build settings. Manchester, 4B/5B and 8B/10B self-tests passed and the benchmark completed. Timings are total microseconds for 256 iterations, including loop, calls and checks; printing is outside timing. The `bytes` column is the input payload length and result sums are hexadecimal sums of output lengths.
+
+Inputs use the byte pattern `i * 37 + 11`. The 8B/10B benchmark starts each operation with negative running disparity; its decode timing includes encoded-size calculation. Decode input is prepared outside the timed decode loop, and decoded bytes are checked afterward. These are separate software-buffer transformations, not physical-link measurements.
+
+```text
+algorithm,bytes,iterations,total_us,result_sum_hex
+manchester_encode,8,256,12968,1000
+manchester_decode,8,256,15348,800
+four_b_five_b_encode,8,256,15196,A00
+four_b_five_b_decode,8,256,22040,800
+manchester_encode,16,256,23508,2000
+manchester_decode,16,256,28740,1000
+four_b_five_b_encode,16,256,27884,1400
+four_b_five_b_decode,16,256,35636,1000
+manchester_encode,64,256,88408,8000
+manchester_decode,64,256,109084,4000
+four_b_five_b_encode,64,256,103996,5000
+four_b_five_b_decode,64,256,117140,4000
+manchester_encode,128,256,174944,10000
+manchester_decode,128,256,216224,8000
+four_b_five_b_encode,128,256,205460,A000
+four_b_five_b_decode,128,256,225824,8000
+eight_b_ten_b_encode,8,256,47452,A00
+eight_b_ten_b_decode,8,256,338060,800
+eight_b_ten_b_encode,16,256,91636,1400
+eight_b_ten_b_decode,16,256,669036,1000
+eight_b_ten_b_encode,32,256,176888,2800
+eight_b_ten_b_decode,32,256,1276008,2000
+```
+
 ## Archived COBS comparison methodology
 
 The following documents the retired experiment, not runnable instructions. `CobsComparison.h`, the three `Ref*_Cobs.h` snapshots, their accompanying notices, and `benchmarks/cobs_comparison_regression.cpp` were removed after approval. Reproducing external comparisons would require reconstructing those references. Use `examples/Tests/Encoding` for continuing COBS correctness and self-relative benchmarks; its clean demo remains in `examples/Encoding`. UartInterface's own codec and call sites are untouched.

@@ -16,6 +16,7 @@
 #include "Encoding/Sleb128.h"
 #include "LineCoding/Manchester.h"
 #include "LineCoding/FourBFiveB.h"
+#include "LineCoding/EightBTenB.h"
 #include "Random/Pcg.h"
 
 #endif
