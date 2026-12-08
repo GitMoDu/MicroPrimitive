@@ -21,7 +21,18 @@ The Xoodoo SpongePRNG reseed-boundary self-test passed; upstream system entropy 
 |---|---:|---:|---:|
 | Generate 16 bytes | 32 | 86,732 | 3,718 |
 
-The Xoodyak hash benchmark times 32 one-shot 16-byte hashes and 32 absorb-16/squeeze-32 operations. No board capture for it is recorded here yet. All totals include relevant timer, loop and status-check overhead.
+The `examples/UnitTests/Crypto/Hash` sketch passed the SipHash-2-4 and Xoodyak self-tests in a user-provided capture on 2026-12-08. Board, clock, core and compiler settings were not supplied. Each row is a total for 32 operations on a 16-byte message, with the first byte changing from 0 to 31 and the remaining bytes zero. SipHash uses a fixed test key (bytes 0 through 15), and its one-shot timing includes key setup. Xoodyak hash is one-shot; the XOF row absorbs 16 bytes and squeezes 32. Timings include timer, loop and accumulation overhead; serial output is outside the timed regions. These are single-run observations, not security-equivalent algorithms or statistical estimates.
+
+```text
+algorithm,iterations,total_us
+siphash_2_4_16_bytes,32,29540
+siphash_result_sum,4111
+xoodyak_hash_16_bytes,32,60712
+xoodyak_xof_16_to_32_bytes,32,59468
+result_sum,9434
+```
+
+The SipHash sum accumulates the low byte of each 64-bit result. The Xoodyak sum combines the first output byte from each hash and XOF operation.
 
 ## Encoding test baseline
 

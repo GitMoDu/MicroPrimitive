@@ -3,6 +3,7 @@
 
 #include "Hash/Jenkins.h"
 #include "Hash/SeededXorShiftHash.h"
+#include "Crypto/Hash/SipHash.h"
 #include "Crypto/Hash/Xoodyak.h"
 #include "Crypto/Mac/XoodyakHmac.h"
 #include "Crypto/Kdf/XoodyakHkdf.h"

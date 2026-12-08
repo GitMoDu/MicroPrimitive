@@ -4,7 +4,7 @@ Arduino-compatible primitives for embedded applications. Include `<MicroPrimitiv
 
 ## Features
 
-- **Hashing:** Jenkins one-at-a-time, seeded xorshift integer hash, Xoodyak hash and XOF.
+- **Hashing:** SipHash-2-4, Jenkins one-at-a-time, seeded xorshift integer hash, Xoodyak hash and XOF.
 - **Authentication and derivation:** Xoodyak HMAC and HKDF.
 - **Key agreement:** P-256 and P-192 ECDH using micro-ecc.
 - **Checksums:** Fletcher-16 and Fletcher-32; configurable CRCs and named profiles.
@@ -38,6 +38,12 @@ These are non-cryptographic hashes, suitable for uses such as hash tables, not a
 ### Seeded xorshift integer hash
 
 `Hash::SeededXorShiftHash` hashes individual unsigned integers with matching seed, input, and output widths of 8, 16, 32, or 64 bits. It is deterministic and does not advance state when hashing. The seed changes an XOR offset, not the input collision pattern. It is non-cryptographic and is not suitable for secrets or authentication.
+
+### SipHash-2-4
+
+`Crypto::Hash::SipHash::Hasher` implements keyed SipHash-2-4 with a 16-byte key and a 64-bit result. Construct it with a key, call `Update` for incremental input, and call `Digest` to preview the result without changing state; `Reset(key)` starts a new message. `GetState` and `SetState` save and restore the complete keyed state. `Hasher::Hash(key, data, length)` hashes one buffer. Keys must be secret and unpredictable and should be protected like other key material. SipHash is intended for keyed hashing such as hash-table collision-DoS resistance, not as a general-purpose unkeyed hash; its 64-bit result limits MAC forgery resistance, so use a dedicated modern MAC for protocol authentication.
+
+The implementation follows the SipHash-2-4 construction described in the [original paper](https://www.aumasson.jp/siphash/siphash.pdf). Known-answer vectors are from the authors' [reference implementation and test vectors](https://github.com/veorq/SipHash).
 
 ### Xoodyak hash and XOF
 
@@ -117,7 +123,7 @@ Packed buffers use MSB-first symbols and zero tail padding. Their encoded length
 
 ## Examples and tests
 
-Start with [GettingStarted](examples/GettingStarted/GettingStarted.ino); self-tests and benchmarks for individual feature groups are in `examples/Tests`. The crypto tests include a combined P-192/P-256 sketch at `examples/Tests/Crypto/Ecc`, plus separate Xoodyak hash, keyed and random sketches. Open the desired sketch and run it on the target; see its serial output for results. Historical measurements and methodology are recorded in [benchmarks/performance-baselines.txt](benchmarks/performance-baselines.txt).
+Start with [GettingStarted](examples/GettingStarted/GettingStarted.ino); self-tests and benchmarks for individual feature groups are in `examples/UnitTests`. The crypto tests include a combined P-192/P-256 sketch at `examples/UnitTests/Crypto/Ecc`, SipHash and Xoodyak hash tests at `examples/UnitTests/Crypto/Hash`, plus separate Xoodyak keyed and random sketches. The crypto hash sketch benchmarks 32 one-shot SipHash-2-4 and Xoodyak hashes of 16-byte messages; SipHash timings include key setup. Open the desired sketch and run it on the target; see its serial output for results. Historical measurements and methodology are recorded in [benchmarks/performance-baselines.txt](benchmarks/performance-baselines.txt).
 
 ## Licenses and provenance
 

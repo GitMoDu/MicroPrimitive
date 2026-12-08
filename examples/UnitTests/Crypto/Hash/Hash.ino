@@ -2,6 +2,88 @@
 #include <MicroPrimitive.h>
 #include <string.h>
 
+#if defined(__GNUC__)
+#define DEMO_NOINLINE __attribute__((noinline))
+#define DEMO_BARRIER() asm volatile("" ::: "memory")
+#elif defined(_MSC_VER)
+#include <intrin.h>
+#define DEMO_NOINLINE __declspec(noinline)
+#define DEMO_BARRIER() _ReadWriteBarrier()
+#else
+#error This benchmark requires a supported compiler memory barrier.
+#endif
+
+namespace SipHashUnitTest
+{
+	using Hasher = MicroPrimitive::Crypto::Hash::SipHash::Hasher;
+
+	bool Test()
+	{
+		const uint8_t key[Hasher::KeySize] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
+		const uint64_t expected[] = {
+			0x726fdb47dd0e0e31ULL, 0x74f839c593dc67fdULL, 0xab0200f58b01d137ULL,
+			0x93f5f5799a932462ULL, 0xa129ca6149be45e5ULL, 0x3f2acc7f57c29bdbULL,
+			0x958a324ceb064572ULL
+		};
+		const size_t lengths[] = { 0, 1, 7, 8, 15, 16, 63 };
+		uint8_t message[64];
+		for (size_t i = 0; i < sizeof(message); ++i)
+			message[i] = static_cast<uint8_t>(i);
+
+		for (size_t vector = 0; vector < sizeof(lengths) / sizeof(lengths[0]); ++vector)
+		{
+			const size_t length = lengths[vector];
+			if (Hasher::Hash(key, message, length) != expected[vector])
+				return false;
+
+			for (size_t split = 0; split <= length; ++split)
+			{
+				Hasher hasher(key);
+				hasher.Update(message, split);
+				const Hasher::SavedState saved = hasher.GetState();
+				const uint64_t prefix = hasher.Digest();
+				hasher.Update(nullptr, 0);
+				hasher.Update(message + split, length - split);
+				if (hasher.Digest() != expected[vector] || hasher.Digest() != expected[vector])
+					return false;
+				hasher.Reset(key);
+				if (hasher.Digest() != expected[0])
+					return false;
+				hasher.SetState(saved);
+				if (hasher.Digest() != prefix)
+					return false;
+				hasher.Update(message + split, length - split);
+				if (hasher.Digest() != expected[vector])
+					return false;
+			}
+		}
+		return true;
+	}
+
+	DEMO_NOINLINE uint64_t Compute(const uint8_t* key, const uint8_t* message, size_t length)
+	{
+		return Hasher::Hash(key, message, length);
+	}
+
+	void Benchmark()
+	{
+		const uint16_t iterations = 32;
+		const uint8_t key[Hasher::KeySize] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
+		uint8_t message[16]{};
+		uint32_t sum = 0;
+		const uint32_t start = micros();
+		for (uint16_t i = 0; i < iterations; ++i)
+		{
+			message[0] = static_cast<uint8_t>(i);
+			DEMO_BARRIER();
+			sum += static_cast<uint8_t>(Compute(key, message, sizeof(message)));
+		}
+		const uint32_t elapsed = micros() - start;
+		Serial.print(F("siphash_2_4_16_bytes,")); Serial.print(iterations); Serial.print(','); Serial.println(elapsed);
+		Serial.print(F("siphash_result_sum,")); Serial.println(sum);
+	}
+}
+
 namespace XoodyakUnitTest
 {
 	using Hasher = MicroPrimitive::Crypto::Hash::Xoodyak::Hasher;
@@ -108,7 +190,6 @@ namespace XoodyakUnitTest
 			sum += output[0];
 		}
 		const uint32_t xofUs = micros() - xofStart;
-		Serial.println(F("algorithm,iterations,total_us"));
 		Serial.print(F("xoodyak_hash_16_bytes,")); Serial.print(iterations); Serial.print(','); Serial.println(hashUs);
 		Serial.print(F("xoodyak_xof_16_to_32_bytes,")); Serial.print(iterations); Serial.print(','); Serial.println(xofUs);
 		Serial.print(F("result_sum,")); Serial.println(sum);
@@ -119,10 +200,16 @@ void setup()
 {
 	Serial.begin(115200);
 	delay(5000);
+	Serial.println(F("Starting SipHash-2-4 self-test"));
+	Serial.flush();
+	if (!SipHashUnitTest::Test()) { Serial.println(F("FAIL SipHash-2-4")); return; }
+	Serial.println(F("PASS SipHash-2-4"));
 	Serial.println(F("Starting Xoodyak self-test"));
 	Serial.flush();
 	if (!XoodyakUnitTest::Test()) { Serial.println(F("FAIL Xoodyak")); return; }
 	Serial.println(F("PASS Xoodyak"));
+	Serial.println(F("algorithm,iterations,total_us"));
+	SipHashUnitTest::Benchmark();
 	XoodyakUnitTest::Benchmark();
 	Serial.println(F("DONE"));
 }
