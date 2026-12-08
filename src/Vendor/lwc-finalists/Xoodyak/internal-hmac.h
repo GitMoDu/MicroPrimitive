@@ -85,7 +85,7 @@ static void HMAC_CONCAT(HMAC_ALG_NAME,_absorb_key)
         HMAC_HASH_INIT(state);
         posn = 0;
         while (keylen > 0) {
-            len = keylen - posn;
+            len = keylen;
             if (len > HMAC_HASH_SIZE)
                 len = HMAC_HASH_SIZE;
             HMAC_CONCAT(HMAC_ALG_NAME,_xor_pad)(temp, key, len, pad);

@@ -20,6 +20,12 @@ These are non-cryptographic hashes, suitable for uses such as hash tables, not a
 
 `Update` accepts bytes or unsigned integers of 8, 16, or 32 bits; integers are absorbed least-significant byte first for LoLa compatibility. `Reset`, `GetState`, and `SetState` support reuse and snapshots. The plain hash is not a MAC; use a separately designed keyed construction for authentication.
 
+## Keyed authentication and derivation
+
+`Crypto::Mac::Xoodyak::Hmac::Calculator` implements HMAC using Xoodyak-Hash and a 64 byte HMAC block. Call `Reset(key, length)` and `Update` before `Digest` or `Verify`; each returns a status. The key buffer is borrowed and must remain valid and unchanged until reset, clear or destruction. Digests do not advance the state; tag lengths from 1 to 32 bytes are prefixes of the full digest, verified without early exit. Short tags weaken forgery resistance; applications must enforce an appropriate minimum and rate limits. `Clear` and the destructor erase internal state but do not erase the caller's key. Copies are disabled.
+
+`Crypto::Kdf::Xoodyak::Hkdf::Deriver::Derive` derives up to 8160 bytes using Xoodyak-HMAC, returning a status. Empty key, salt and info buffers may be null; nonempty buffers must be valid, and output must not overlap inputs. HKDF does not turn a low-entropy password into a strong key. These keyed constructions differ from LoLa's existing hash-based protocol calculations and do not provide nonce or replay protection.
+
 ## Checksums and CRCs
 
 ### Fletcher
