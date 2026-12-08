@@ -54,6 +54,28 @@ namespace RandomUnitTest
 		generator.Clear();
 		return generator.Generate(output, sizeof(output)) == Status::NotInitialized;
 	}
+
+	bool Benchmark()
+	{
+		const uint16_t iterations = 32;
+		uint8_t seed[32]{};
+		uint8_t output[16];
+		uint32_t sum = 0;
+		Generator generator;
+		const Status seeded = generator.Seed(seed, sizeof(seed));
+		if (seeded != Status::Ok && seeded != Status::OkWithoutSystemEntropy) return false;
+		const uint32_t start = micros();
+		for (uint16_t i = 0; i < iterations; ++i)
+		{
+			if (generator.Generate(output, sizeof(output)) != Status::Ok) return false;
+			sum += output[0];
+		}
+		const uint32_t elapsed = micros() - start;
+		Serial.println(F("algorithm,iterations,total_us"));
+		Serial.print(F("xoodyak_prng_generate_16_bytes,")); Serial.print(iterations); Serial.print(','); Serial.println(elapsed);
+		Serial.print(F("result_sum,")); Serial.println(sum);
+		return true;
+	}
 }
 
 void setup()
@@ -62,7 +84,10 @@ void setup()
 	delay(5000);
 	Serial.println(F("Starting Xoodoo SpongePRNG tests"));
 	Serial.flush();
-	Serial.println(RandomUnitTest::Test() ? F("PASS Xoodoo SpongePRNG") : F("FAIL Xoodoo SpongePRNG"));
+	if (!RandomUnitTest::Test()) { Serial.println(F("FAIL Xoodoo SpongePRNG")); return; }
+	Serial.println(F("PASS Xoodoo SpongePRNG"));
+	if (!RandomUnitTest::Benchmark()) Serial.println(F("FAIL benchmark"));
+	else Serial.println(F("DONE"));
 }
 
 void loop()

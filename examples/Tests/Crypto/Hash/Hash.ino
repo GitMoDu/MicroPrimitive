@@ -83,6 +83,36 @@ namespace XoodyakUnitTest
 		Hasher::Hash(littleEndian, sizeof(littleEndian), output);
 		return memcmp(digest, output, sizeof(digest)) == 0;
 	}
+
+	void Benchmark()
+	{
+		const uint16_t iterations = 32;
+		uint8_t message[16]{};
+		uint8_t output[32];
+		uint32_t sum = 0;
+		const uint32_t hashStart = micros();
+		for (uint16_t i = 0; i < iterations; ++i)
+		{
+			message[0] = static_cast<uint8_t>(i);
+			Hasher::Hash(message, sizeof(message), output);
+			sum += output[0];
+		}
+		const uint32_t hashUs = micros() - hashStart;
+		const uint32_t xofStart = micros();
+		for (uint16_t i = 0; i < iterations; ++i)
+		{
+			message[0] = static_cast<uint8_t>(i);
+			Hasher hasher;
+			hasher.Update(message, sizeof(message));
+			hasher.Squeeze(output, sizeof(output));
+			sum += output[0];
+		}
+		const uint32_t xofUs = micros() - xofStart;
+		Serial.println(F("algorithm,iterations,total_us"));
+		Serial.print(F("xoodyak_hash_16_bytes,")); Serial.print(iterations); Serial.print(','); Serial.println(hashUs);
+		Serial.print(F("xoodyak_xof_16_to_32_bytes,")); Serial.print(iterations); Serial.print(','); Serial.println(xofUs);
+		Serial.print(F("result_sum,")); Serial.println(sum);
+	}
 }
 
 void setup()
@@ -91,7 +121,10 @@ void setup()
 	delay(5000);
 	Serial.println(F("Starting Xoodyak self-test"));
 	Serial.flush();
-	Serial.println(XoodyakUnitTest::Test() ? F("PASS Xoodyak") : F("FAIL Xoodyak"));
+	if (!XoodyakUnitTest::Test()) { Serial.println(F("FAIL Xoodyak")); return; }
+	Serial.println(F("PASS Xoodyak"));
+	XoodyakUnitTest::Benchmark();
+	Serial.println(F("DONE"));
 }
 
 void loop()
