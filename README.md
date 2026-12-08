@@ -4,7 +4,7 @@ Arduino-compatible primitives for embedded applications. Include `<MicroPrimitiv
 
 ## Features
 
-- **Hashing:** SipHash-2-4, Jenkins one-at-a-time, seeded xorshift integer hash, Xoodyak hash and XOF.
+- **Hashing:** SipHash-2-4 and HalfSipHash-2-4, Jenkins one-at-a-time, seeded xorshift integer hash, Xoodyak hash and XOF.
 - **Authentication and derivation:** Xoodyak HMAC and HKDF.
 - **Key agreement:** P-256 and P-192 ECDH using micro-ecc.
 - **Checksums:** Fletcher-16 and Fletcher-32; configurable CRCs and named profiles.
@@ -38,7 +38,7 @@ const uint8_t data[] = { 0x01, 0x02, 0x03 };
 const uint16_t hash = MicroPrimitive::Hash::Jenkins::Hasher32::HashTruncated<uint16_t>(data, sizeof(data));
 ```
 
-Xoodyak also supports these typed methods, interpreting the first `sizeof(T)` output bytes in little-endian order. For an arbitrary byte prefix, `DigestTruncated(output, length)` and `HashTruncated(data, length, output, outputLength)` return `bool`; lengths from zero through `DigestSize` are accepted, a null output is valid only at length zero, and invalid output arguments return false without writing. Nonempty input buffers must be valid. Digest operations do not alter the streaming state, including after XOF squeezing. Xoodyak produces only the requested bytes, but integer hashes still compute their full result internally. Shorter outputs increase collision risk, and truncated keyed tags weaken forgery resistance.
+Xoodyak and SipHash-128 also support these typed methods, interpreting the first `sizeof(T)` output bytes in little-endian order. For an arbitrary byte prefix, `DigestTruncated(output, length)` and `HashTruncated(data, length, output, outputLength)` return `bool` (SipHash additionally takes the key first); lengths from zero through `DigestSize` are accepted, a null output is valid only at length zero, and invalid output arguments return false without writing. Nonempty input buffers must be valid. Digest operations do not alter the streaming state, including after XOF squeezing. Xoodyak produces only the requested bytes. SipHash-128 skips its second output round for prefixes of at most 8 bytes, and HalfSipHash-64 does so for typed prefixes of at most 4 bytes; other integer hashes compute their full result internally. Shorter outputs increase collision risk, and truncated keyed tags weaken forgery resistance.
 
 ### Jenkins one-at-a-time
 
@@ -50,11 +50,20 @@ These are non-cryptographic hashes, suitable for uses such as hash tables, not a
 
 `Hash::SeededXorShiftHash` hashes individual unsigned integers with matching seed, input, and output widths of 8, 16, 32, or 64 bits. It is deterministic and does not advance state when hashing. The seed changes an XOR offset, not the input collision pattern. It is non-cryptographic and is not suitable for secrets or authentication.
 
-### SipHash-2-4
+### SipHash-2-4 and HalfSipHash-2-4
 
-`Crypto::Hash::SipHash::Hasher` implements keyed SipHash-2-4 with a 16-byte key and a 64-bit result. Construct it with a key, call `Update` for incremental input, and call `Digest` to preview the result without changing state; `Reset(key)` starts a new message. `GetState` and `SetState` save and restore the complete keyed state. `Hasher::Hash(key, data, length)` hashes one buffer. Keys must be secret and unpredictable and should be protected like other key material. SipHash is intended for keyed hashing such as hash-table collision-DoS resistance, not as a general-purpose unkeyed hash; its 64-bit result limits MAC forgery resistance, so use a dedicated modern MAC for protocol authentication.
+| Specification variant | Type in `Crypto::Hash` | Key | Result |
+| --- | --- | --- | --- |
+| SipHash-2-4-64 | `SipHash::Hasher2_4_64` | 16 bytes | 64-bit integer |
+| SipHash-2-4-128 | `SipHash::Hasher2_4_128` | 16 bytes | 16 bytes |
+| HalfSipHash-2-4-32 | `HalfSipHash::Hasher2_4_32` | 8 bytes | 32-bit integer |
+| HalfSipHash-2-4-64 | `HalfSipHash::Hasher2_4_64` | 8 bytes | 64-bit integer |
 
-The implementation follows the SipHash-2-4 construction described in the [original paper](https://www.aumasson.jp/siphash/siphash.pdf). Known-answer vectors are from the authors' [reference implementation and test vectors](https://github.com/veorq/SipHash).
+The type names specify compression rounds, finalization rounds, and output width in bits. Construct a hasher with a key, call `Update` for incremental input, and call `Digest` to preview without changing state; `Reset(key)` starts a new message. `GetState` and `SetState` save and restore the complete keyed state. For integer results, the hasher's static `Hash(key, data, length)` hashes one buffer. For SipHash-128, `Digest(output)` and `Hash(key, data, length, output)` write 16 bytes. Keys and nonempty inputs must point to readable buffers, and full-output buffers must have `DigestSize` bytes. Integer results and typed prefixes correspond to little-endian reference output bytes. The wider-output variants are distinct constructions, not extensions or truncations of the shorter variants.
+
+Keys must be secret and unpredictable and protected like other key material, including saved states. SipHash is intended for keyed hashing such as hash-table collision-DoS resistance, not as a general-purpose unkeyed hash. HalfSipHash has only a 64-bit key; its 32-bit output particularly limits forgery resistance. Short outputs likewise limit security, so use a dedicated modern MAC for protocol authentication. Measure on your target rather than assuming a variant will be faster.
+
+The implementation follows the [original paper](https://www.aumasson.jp/siphash/siphash.pdf) and the authors' [reference implementation and CC0 test vectors](https://github.com/veorq/SipHash).
 
 ### Xoodyak hash and XOF
 
@@ -134,7 +143,7 @@ Packed buffers use MSB-first symbols and zero tail padding. Their encoded length
 
 ## Examples and tests
 
-Start with [GettingStarted](examples/GettingStarted/GettingStarted.ino); self-tests and benchmarks for individual feature groups are in `examples/UnitTests`. The crypto tests include a combined P-192/P-256 sketch at `examples/UnitTests/Crypto/Ecc`, SipHash and Xoodyak hash tests at `examples/UnitTests/Crypto/Hash`, plus separate Xoodyak keyed and random sketches. The crypto hash sketch benchmarks 32 one-shot SipHash-2-4 and Xoodyak hashes of 16-byte messages; SipHash timings include key setup. It also measures 32-bit SipHash and 16-byte Xoodyak truncated output. Timed loops consume all result bits or bytes; checksum costs differ by output size, and the truncated Xoodyak path includes a status check. The non-crypto sketch measures Jenkins-32 and seeded xorshift-32 truncated to 16 bits alongside their full results. Open the desired sketch and run it on the target; see its serial output for results. Historical measurements and methodology are recorded in [benchmarks/performance-baselines.txt](benchmarks/performance-baselines.txt).
+Start with [GettingStarted](examples/GettingStarted/GettingStarted.ino); self-tests and benchmarks for individual feature groups are in `examples/UnitTests`. The crypto tests include a combined P-192/P-256 sketch at `examples/UnitTests/Crypto/Ecc`, SipHash-family and Xoodyak hash tests at `examples/UnitTests/Crypto/Hash`, plus separate Xoodyak keyed and random sketches. The crypto hash sketch benchmarks 32 one-shot hashes of 16-byte messages; keyed hash timings include key setup. It also measures representative truncated outputs. Timed loops consume all result bits or bytes; checksum costs differ by output size, and byte-prefix paths include a status check. The non-crypto sketch measures Jenkins-32 and seeded xorshift-32 truncated to 16 bits alongside their full results. Open the desired sketch and run it on the target; see its serial output for results. Historical measurements and methodology are recorded in [benchmarks/performance-baselines.txt](benchmarks/performance-baselines.txt).
 
 ## Licenses and provenance
 

@@ -13,9 +13,11 @@
 #error This benchmark requires a supported compiler memory barrier.
 #endif
 
+#include "SipHashFamilyTests.h"
+
 namespace SipHashUnitTest
 {
-	using Hasher = MicroPrimitive::Crypto::Hash::SipHash::Hasher;
+	using Hasher = MicroPrimitive::Crypto::Hash::SipHash::Hasher2_4_64;
 
 	bool Test()
 	{
@@ -299,12 +301,17 @@ void setup()
 	Serial.flush();
 	if (!SipHashUnitTest::Test()) { Serial.println(F("FAIL SipHash-2-4")); return; }
 	Serial.println(F("PASS SipHash-2-4"));
+	Serial.println(F("Starting SipHash family vectors"));
+	Serial.flush();
+	if (!SipHashFamilyTests::Test()) { Serial.println(F("FAIL SipHash family vectors")); return; }
+	Serial.println(F("PASS SipHash family vectors"));
 	Serial.println(F("Starting Xoodyak self-test"));
 	Serial.flush();
 	if (!XoodyakUnitTest::Test()) { Serial.println(F("FAIL Xoodyak")); return; }
 	Serial.println(F("PASS Xoodyak"));
 	Serial.println(F("algorithm,iterations,total_us"));
 	SipHashUnitTest::Benchmark();
+	if (!SipHashFamilyTests::Benchmark()) { Serial.println(F("FAIL SipHash family benchmark")); return; }
 	if (!XoodyakUnitTest::Benchmark()) return;
 	Serial.println(F("DONE"));
 }

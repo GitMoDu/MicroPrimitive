@@ -94,6 +94,66 @@ seeded_xorshift64,8,256,10964,7D84FFFFFFFFFF80
 seeded_xorshift32_to_16,4,256,7440,7FFF80
 ```
 
+### SipHash family baseline
+
+User-provided `examples/UnitTests/Crypto/Hash` capture on 2026-12-08. All SipHash family and Xoodyak self-tests passed. Board, clock, core and compiler settings were not supplied. Each timing is for 32 one-shot operations on 16-byte messages (first byte 0 through 31, remaining bytes zero); keyed timings include key setup. SipHash uses key bytes 0 through 15, and HalfSipHash uses bytes 0 through 7. Integer sums accumulate 32-bit halves modulo 2^32; byte-output sums accumulate all emitted bytes. Timings include wrapper, timer, loop and checksum costs; truncated byte output also includes a status check, and printing is outside the timed regions. Different output lengths and checksum methods have different costs. This is a single run, not a statistical estimate, and the variants do not provide equivalent security.
+
+```text
+algorithm,iterations,total_us
+siphash_2_4_16_bytes,32,30048
+siphash_low32_sum,1007615247
+siphash_high32_sum,1470521144
+siphash_2_4_16_bytes_to_32_bits,32,29468
+siphash_truncated_result_sum,1007615247
+halfsiphash_2_4_32_16_bytes,32,32168
+halfsiphash_2_4_32_16_bytes_low32_sum,1693822222
+halfsiphash_2_4_32_16_bytes_high32_sum,0
+halfsiphash_2_4_64_16_bytes,32,39840
+halfsiphash_2_4_64_16_bytes_low32_sum,3180387318
+halfsiphash_2_4_64_16_bytes_high32_sum,1241937967
+halfsiphash_2_4_64_16_bytes_to_32_bits,32,32152
+halfsiphash_truncated_sum,3180387318
+siphash_2_4_128_16_bytes,32,40008
+siphash128_sum,65993
+siphash_2_4_128_16_bytes_to_8_bytes,32,30916
+siphash128_truncated_sum,33277
+xoodyak_hash_16_bytes,32,61656
+xoodyak_hash_result_sum,130707
+xoodyak_xof_16_to_32_bytes,32,60248
+xoodyak_xof_result_sum,130707
+xoodyak_hash_16_bytes_to_16_bytes,32,31848
+xoodyak_truncated_result_sum,65408
+```
+
+Follow-up capture on 2026-12-08 after the SipHash core refactor and public type renames. All SipHash family and Xoodyak self-tests passed; checksums match the earlier family capture. Board, clock, core and compiler settings were not supplied. The workload and timing caveats above still apply. The accompanying non-crypto capture exactly matches the earlier non-crypto output above.
+
+```text
+algorithm,iterations,total_us
+siphash_2_4_16_bytes,32,29988
+siphash_low32_sum,1007615247
+siphash_high32_sum,1470521144
+siphash_2_4_16_bytes_to_32_bits,32,29408
+siphash_truncated_result_sum,1007615247
+halfsiphash_2_4_32_16_bytes,32,32172
+halfsiphash_2_4_32_16_bytes_low32_sum,1693822222
+halfsiphash_2_4_32_16_bytes_high32_sum,0
+halfsiphash_2_4_64_16_bytes,32,39836
+halfsiphash_2_4_64_16_bytes_low32_sum,3180387318
+halfsiphash_2_4_64_16_bytes_high32_sum,1241937967
+halfsiphash_2_4_64_16_bytes_to_32_bits,32,32160
+halfsiphash_truncated_sum,3180387318
+siphash_2_4_128_16_bytes,32,39924
+siphash128_sum,65993
+siphash_2_4_128_16_bytes_to_8_bytes,32,30836
+siphash128_truncated_sum,33277
+xoodyak_hash_16_bytes,32,61656
+xoodyak_hash_result_sum,130707
+xoodyak_xof_16_to_32_bytes,32,60248
+xoodyak_xof_result_sum,130707
+xoodyak_hash_16_bytes_to_16_bytes,32,31848
+xoodyak_truncated_result_sum,65408
+```
+
 ## Encoding test baseline
 
 User-provided board capture on 2026-12-08 from `examples/Tests/Encoding`. Board, clock, core and compiler settings were not supplied; compare only with matching device and build settings. COBS, ULEB128 and SLEB128 self-tests passed and the benchmark completed. Timings are total microseconds for 256 iterations, including loop, calls and checks; printing is outside timing. The `bytes` column is the input payload length for COBS and the encoded length for LEB128. Result sums are hexadecimal.
