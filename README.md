@@ -26,6 +26,14 @@ These are non-cryptographic hashes, suitable for uses such as hash tables, not a
 
 `Crypto::Kdf::Xoodyak::Hkdf::Deriver::Derive` derives up to 8160 bytes using Xoodyak-HMAC, returning a status. Empty key, salt and info buffers may be null; nonempty buffers must be valid, and output must not overlap inputs. HKDF does not turn a low-entropy password into a strong key. These keyed constructions differ from LoLa's existing hash-based protocol calculations and do not provide nonce or replay protection.
 
+## Key agreement
+
+`Crypto::KeyAgreement::P256::Ecdh` and `Crypto::KeyAgreement::P192::Ecdh` wrap micro-ecc P-256 and P-192 ECDH, respectively. P-192 offers roughly 96 bits of classical security versus 128 for P-256; it is a weaker legacy option, not recommended for new designs. Set a cryptographically secure random callback with `SetRandomSource` before calling `GenerateKeyPair`, `ComputePublicKey` or `ComputeSharedSecret`. The callback fills its buffer and returns 1 on success or 0 on failure; a caller-seeded Xoodoo SpongePRNG can supply it. The upstream callback is global and shared between both curves: set it during initialization and do not change it during concurrent operations. Some host platforms have an upstream system RNG by default; embedded callers must provide one. Test-only deterministic generators are not secure.
+
+For P-256, private keys and shared secrets are 32 bytes and public keys are 64 bytes. For P-192, they are 24, 24 and 48 bytes respectively. Values are big-endian; public keys consist of x followed by y, without the SEC1 `04` prefix. Buffers must have the stated sizes and outputs must not overlap inputs or each other. Check every returned status; on operation failure the affected output is cleared, while invalid arguments or an unavailable callback leave output unchanged. Peer points and private-key range are validated before agreement. Private-key validation uses an additional public-key computation. The upstream default ladder rejects the rare valid scalars 1, n-2 and n-1; key generation retries and imported keys can fail. The raw shared secret is not an encryption key: authenticate the peer and use a protocol-specific KDF with context before use. ECDH itself does not authenticate peers or prevent replay.
+
+The vendored implementation and license are described in `src/Vendor/micro-ecc/UPSTREAM.md`. Side-channel and stack requirements depend on the target and compiler; see the upstream documentation and measure on the actual device. The upstream implementation uses stack temporaries for private values and does not guarantee their erasure after operations; callers must separately protect and erase their own key and secret buffers.
+
 ## Checksums and CRCs
 
 ### Fletcher
