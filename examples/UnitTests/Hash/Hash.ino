@@ -152,6 +152,12 @@ namespace HashUnitTest
 	}
 
 	template <typename Hasher>
+	DEMO_NOINLINE uint16_t ComputeTruncated(size_t length)
+	{
+		return Hasher::template HashTruncated<uint16_t>(Bytes, length);
+	}
+
+	template <typename Hasher>
 	void Benchmark(const __FlashStringHelper* name, size_t length)
 	{
 		uint32_t sum = 0;
@@ -174,10 +180,39 @@ namespace HashUnitTest
 		Serial.println(ResultSink, HEX);
 	}
 
+	template <typename Hasher>
+	void BenchmarkTruncated(const __FlashStringHelper* name, size_t length)
+	{
+		uint32_t sum = 0;
+		const uint32_t start = micros();
+		for (uint16_t i = 0; i < Iterations; ++i)
+		{
+			DEMO_BARRIER();
+			sum += ComputeTruncated<Hasher>(length);
+		}
+		const uint32_t elapsed = micros() - start;
+		ResultSink = sum;
+		Serial.print(name);
+		Serial.print(',');
+		Serial.print(length);
+		Serial.print(',');
+		Serial.print(Iterations);
+		Serial.print(',');
+		Serial.print(elapsed);
+		Serial.print(',');
+		Serial.println(ResultSink, HEX);
+	}
+
 	template <typename Hasher, typename State>
 	DEMO_NOINLINE State ComputeNativeInteger(const Hasher& hash, State value)
 	{
 		return hash.Hash(value);
+	}
+
+	template <typename Hasher>
+	DEMO_NOINLINE uint16_t ComputeTruncatedInteger(const Hasher& hash, uint32_t value)
+	{
+		return hash.template HashTruncated<uint16_t>(value);
 	}
 
 	template <typename Hasher, typename State>
@@ -197,6 +232,50 @@ namespace HashUnitTest
 		Serial.print(',');
 		Serial.print(sizeof(State));
 		Serial.print(',');
+		Serial.print(Iterations);
+		Serial.print(',');
+		Serial.print(elapsed);
+		Serial.print(',');
+		Serial.println(ResultSink, HEX);
+	}
+
+	void BenchmarkNativeInteger64(const uint64_t seed)
+	{
+		const SeededXorShiftHash64 hash(seed);
+		uint64_t sum = 0;
+		const uint32_t start = micros();
+		for (uint16_t i = 0; i < Iterations; ++i)
+		{
+			DEMO_BARRIER();
+			sum += ComputeNativeInteger(hash, static_cast<uint64_t>(i));
+		}
+		const uint32_t elapsed = micros() - start;
+		Serial.print(F("seeded_xorshift64,8,"));
+		Serial.print(Iterations);
+		Serial.print(',');
+		Serial.print(elapsed);
+		Serial.print(',');
+		for (int8_t shift = 60; shift >= 0; shift -= 4)
+		{
+			const uint8_t digit = static_cast<uint8_t>((sum >> shift) & 0x0f);
+			Serial.print(static_cast<char>(digit < 10 ? '0' + digit : 'A' + digit - 10));
+		}
+		Serial.println(F(""));
+	}
+
+	void BenchmarkTruncatedInteger()
+	{
+		const SeededXorShiftHash32 hash(0x9abcdef0UL);
+		uint32_t sum = 0;
+		const uint32_t start = micros();
+		for (uint16_t i = 0; i < Iterations; ++i)
+		{
+			DEMO_BARRIER();
+			sum += ComputeTruncatedInteger(hash, static_cast<uint32_t>(i));
+		}
+		const uint32_t elapsed = micros() - start;
+		ResultSink = sum;
+		Serial.print(F("seeded_xorshift32_to_16,4,"));
 		Serial.print(Iterations);
 		Serial.print(',');
 		Serial.print(elapsed);
@@ -260,11 +339,13 @@ namespace HashUnitTest
 			Benchmark<Jenkins16>(F("joaat16_native"), length);
 			Benchmark<Jenkins16Fold32>(F("joaat16_fold32"), length);
 			Benchmark<Jenkins32>(F("joaat32_native"), length);
+			BenchmarkTruncated<Jenkins32>(F("joaat32_to_16"), length);
 		}
 		BenchmarkNativeInteger<SeededXorShiftHash8, uint8_t>(F("seeded_xorshift8"), 0xf0);
 		BenchmarkNativeInteger<SeededXorShiftHash16, uint16_t>(F("seeded_xorshift16"), 0xdef0);
 		BenchmarkNativeInteger<SeededXorShiftHash32, uint32_t>(F("seeded_xorshift32"), 0x9abcdef0UL);
-		BenchmarkNativeInteger<SeededXorShiftHash64, uint64_t>(F("seeded_xorshift64"), UINT64_C(0x123456789abcdef0));
+		BenchmarkNativeInteger64(0x123456789abcdef0ULL);
+		BenchmarkTruncatedInteger();
 		Serial.println(F("DONE"));
 	}
 }

@@ -73,22 +73,42 @@ namespace SipHashUnitTest
 		return Hasher::Hash(key, message, length);
 	}
 
+	DEMO_NOINLINE uint32_t ComputeTruncated(const uint8_t* key, const uint8_t* message, size_t length)
+	{
+		return Hasher::HashTruncated<uint32_t>(key, message, length);
+	}
+
 	void Benchmark()
 	{
 		const uint16_t iterations = 32;
 		const uint8_t key[Hasher::KeySize] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
 		uint8_t message[16]{};
-		uint32_t sum = 0;
+		uint32_t lowSum = 0;
+		uint32_t highSum = 0;
 		const uint32_t start = micros();
 		for (uint16_t i = 0; i < iterations; ++i)
 		{
 			message[0] = static_cast<uint8_t>(i);
 			DEMO_BARRIER();
-			sum += static_cast<uint8_t>(Compute(key, message, sizeof(message)));
+			const uint64_t result = Compute(key, message, sizeof(message));
+			lowSum += static_cast<uint32_t>(result);
+			highSum += static_cast<uint32_t>(result >> 32);
 		}
 		const uint32_t elapsed = micros() - start;
+		uint32_t truncatedSum = 0;
+		const uint32_t truncatedStart = micros();
+		for (uint16_t i = 0; i < iterations; ++i)
+		{
+			message[0] = static_cast<uint8_t>(i);
+			DEMO_BARRIER();
+			truncatedSum += ComputeTruncated(key, message, sizeof(message));
+		}
+		const uint32_t truncatedElapsed = micros() - truncatedStart;
 		Serial.print(F("siphash_2_4_16_bytes,")); Serial.print(iterations); Serial.print(','); Serial.println(elapsed);
-		Serial.print(F("siphash_result_sum,")); Serial.println(sum);
+		Serial.print(F("siphash_low32_sum,")); Serial.println(lowSum);
+		Serial.print(F("siphash_high32_sum,")); Serial.println(highSum);
+		Serial.print(F("siphash_2_4_16_bytes_to_32_bits,")); Serial.print(iterations); Serial.print(','); Serial.println(truncatedElapsed);
+		Serial.print(F("siphash_truncated_result_sum,")); Serial.println(truncatedSum);
 	}
 }
 
@@ -201,33 +221,73 @@ namespace XoodyakUnitTest
 		return memcmp(digest, output, sizeof(digest)) == 0;
 	}
 
-	void Benchmark()
+	DEMO_NOINLINE void ComputeHash(const uint8_t* message, size_t length, uint8_t* output)
+	{
+		Hasher::Hash(message, length, output);
+	}
+
+	DEMO_NOINLINE void ComputeXof(const uint8_t* message, size_t length, uint8_t* output, size_t outputLength)
+	{
+		Hasher hasher;
+		hasher.Update(message, length);
+		hasher.Squeeze(output, outputLength);
+	}
+
+	DEMO_NOINLINE bool ComputeTruncated(const uint8_t* message, size_t length, uint8_t* output, size_t outputLength)
+	{
+		return Hasher::HashTruncated(message, length, output, outputLength);
+	}
+
+	bool Benchmark()
 	{
 		const uint16_t iterations = 32;
 		uint8_t message[16]{};
 		uint8_t output[32];
-		uint32_t sum = 0;
+		uint32_t hashSum = 0;
 		const uint32_t hashStart = micros();
 		for (uint16_t i = 0; i < iterations; ++i)
 		{
 			message[0] = static_cast<uint8_t>(i);
-			Hasher::Hash(message, sizeof(message), output);
-			sum += output[0];
+			DEMO_BARRIER();
+			ComputeHash(message, sizeof(message), output);
+			DEMO_BARRIER();
+			for (uint8_t j = 0; j < sizeof(output); ++j) hashSum += output[j];
 		}
 		const uint32_t hashUs = micros() - hashStart;
+		uint32_t xofSum = 0;
 		const uint32_t xofStart = micros();
 		for (uint16_t i = 0; i < iterations; ++i)
 		{
 			message[0] = static_cast<uint8_t>(i);
-			Hasher hasher;
-			hasher.Update(message, sizeof(message));
-			hasher.Squeeze(output, sizeof(output));
-			sum += output[0];
+			DEMO_BARRIER();
+			ComputeXof(message, sizeof(message), output, sizeof(output));
+			DEMO_BARRIER();
+			for (uint8_t j = 0; j < sizeof(output); ++j) xofSum += output[j];
 		}
 		const uint32_t xofUs = micros() - xofStart;
+		uint8_t truncated[16];
+		uint32_t truncatedSum = 0;
+		const uint32_t truncatedStart = micros();
+		for (uint16_t i = 0; i < iterations; ++i)
+		{
+			message[0] = static_cast<uint8_t>(i);
+			DEMO_BARRIER();
+			if (!ComputeTruncated(message, sizeof(message), truncated, sizeof(truncated)))
+			{
+				Serial.println(F("FAIL Xoodyak truncated benchmark"));
+				return false;
+			}
+			DEMO_BARRIER();
+			for (uint8_t j = 0; j < sizeof(truncated); ++j) truncatedSum += truncated[j];
+		}
+		const uint32_t truncatedUs = micros() - truncatedStart;
 		Serial.print(F("xoodyak_hash_16_bytes,")); Serial.print(iterations); Serial.print(','); Serial.println(hashUs);
+		Serial.print(F("xoodyak_hash_result_sum,")); Serial.println(hashSum);
 		Serial.print(F("xoodyak_xof_16_to_32_bytes,")); Serial.print(iterations); Serial.print(','); Serial.println(xofUs);
-		Serial.print(F("result_sum,")); Serial.println(sum);
+		Serial.print(F("xoodyak_xof_result_sum,")); Serial.println(xofSum);
+		Serial.print(F("xoodyak_hash_16_bytes_to_16_bytes,")); Serial.print(iterations); Serial.print(','); Serial.println(truncatedUs);
+		Serial.print(F("xoodyak_truncated_result_sum,")); Serial.println(truncatedSum);
+		return true;
 	}
 }
 
@@ -245,7 +305,7 @@ void setup()
 	Serial.println(F("PASS Xoodyak"));
 	Serial.println(F("algorithm,iterations,total_us"));
 	SipHashUnitTest::Benchmark();
-	XoodyakUnitTest::Benchmark();
+	if (!XoodyakUnitTest::Benchmark()) return;
 	Serial.println(F("DONE"));
 }
 

@@ -32,7 +32,67 @@ xoodyak_xof_16_to_32_bytes,32,59468
 result_sum,9434
 ```
 
-The SipHash sum accumulates the low byte of each 64-bit result. The Xoodyak sum combines the first output byte from each hash and XOF operation.
+The SipHash sum accumulates the low byte of each 64-bit result. The Xoodyak sum combines the first output byte from each hash and XOF operation. This is a historical capture: these loops did not consume the full advertised output and should not be used as a full-output or truncation baseline.
+
+### Hash baselines with full-output consumption
+
+User-provided captures on 2026-12-08 from `examples/UnitTests/Crypto/Hash` and `examples/UnitTests/Hash`; board, clock, core and compiler settings were not supplied. All self-tests passed. Compare only with matching build and device settings; these are single runs, not statistical estimates.
+
+Crypto timings are totals for 32 operations with 16-byte messages (first byte 0 through 31, remaining bytes zero). SipHash uses test-key bytes 0 through 15 and includes key setup. Its full-output sums accumulate the low and high 32-bit halves separately modulo 2^32; the truncated sum accumulates the 32-bit output modulo 2^32. Xoodyak sums all output bytes, with separate sums for hash, XOF and truncated hash. Timings include non-inlined wrappers, timer, loop and checksum overhead, and the truncated Xoodyak path includes a status check; printing is outside timing. The checksum work differs by output size, so timing differences are not pure extraction costs.
+
+```text
+algorithm,iterations,total_us
+siphash_2_4_16_bytes,32,29804
+siphash_low32_sum,1007615247
+siphash_high32_sum,1470521144
+siphash_2_4_16_bytes_to_32_bits,32,29232
+siphash_truncated_result_sum,1007615247
+xoodyak_hash_16_bytes,32,62164
+xoodyak_hash_result_sum,130707
+xoodyak_xof_16_to_32_bytes,32,61744
+xoodyak_xof_result_sum,130707
+xoodyak_hash_16_bytes_to_16_bytes,32,31832
+xoodyak_truncated_result_sum,65408
+```
+
+Non-crypto timings are totals for 256 operations. Jenkins input uses byte pattern `i * 37 + 11`; xorshift hashes integer inputs 0 through 255 with the sketch's fixed seeds. Sums are hexadecimal, modulo 2^32 except the 64-bit xorshift sum, which is modulo 2^64. Timed loops include wrappers, timer, loop and accumulation overhead; printing is outside timing. Truncation is distinct from XOR folding.
+
+```text
+algorithm,bytes,iterations,total_us,result_sum_hex
+joaat8_native,8,256,4820,0
+joaat8_fold16,8,256,10872,C600
+joaat8_fold32,8,256,22948,D00
+joaat16_native,8,256,10660,A76100
+joaat16_fold32,8,256,22796,6A6700
+joaat32_native,8,256,22316,AD34CA00
+joaat32_to_16,8,256,22260,34CA00
+joaat8_native,16,256,7388,5800
+joaat8_fold16,16,256,18548,AC00
+joaat8_fold32,16,256,39180,4800
+joaat16_native,16,256,18388,50FC00
+joaat16_fold32,16,256,39024,BAF200
+joaat32_native,16,256,38536,D6FE2400
+joaat32_to_16,16,256,38484,FE2400
+joaat8_native,64,256,24384,500
+joaat8_fold16,64,256,64912,BB00
+joaat8_fold32,64,256,136512,6200
+joaat16_native,64,256,64752,5EE500
+joaat16_fold32,64,256,136368,F29000
+joaat32_native,64,256,135896,92240200
+joaat32_to_16,64,256,135828,240200
+joaat8_native,128,256,47056,8000
+joaat8_fold16,128,256,126720,300
+joaat8_fold32,128,256,266316,4A00
+joaat16_native,128,256,126560,525100
+joaat16_fold32,128,256,266168,581200
+joaat32_native,128,256,265684,45FA5700
+joaat32_to_16,128,256,265636,FA5700
+seeded_xorshift8,1,256,944,7F80
+seeded_xorshift16,2,256,1940,7FFF80
+seeded_xorshift32,4,256,7040,FFFFFF80
+seeded_xorshift64,8,256,10964,7D84FFFFFFFFFF80
+seeded_xorshift32_to_16,4,256,7440,7FFF80
+```
 
 ## Encoding test baseline
 
