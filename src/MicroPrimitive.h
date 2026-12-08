@@ -1,0 +1,14 @@
+#ifndef _MICRO_PRIMITIVE_h
+#define _MICRO_PRIMITIVE_h
+
+#include "Hash/Jenkins.h"
+#include "Hash/SeededXorShiftHash.h"
+#include "Checksum/Fletcher.h"
+#include "Crc/Crc.h"
+#include "Encoding/Cobs.h"
+#include "Encoding/Uleb128.h"
+#include "LineCoding/Manchester.h"
+#include "LineCoding/FourBFiveB.h"
+#include "Random/Pcg.h"
+
+#endif
