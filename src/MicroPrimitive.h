@@ -13,6 +13,7 @@
 #include "Crc/Crc.h"
 #include "Encoding/Cobs.h"
 #include "Encoding/Uleb128.h"
+#include "Encoding/Sleb128.h"
 #include "LineCoding/Manchester.h"
 #include "LineCoding/FourBFiveB.h"
 #include "Random/Pcg.h"

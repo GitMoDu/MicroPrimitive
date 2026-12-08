@@ -1,6 +1,29 @@
 # MicroPrimitive
 
-Arduino-compatible primitives for embedded applications. Include `<MicroPrimitive.h>` to use the library. Types are under the `MicroPrimitive` namespace. Xoodyak uses compiled third-party C and assembly sources; see `src/Vendor/lwc-finalists/Xoodyak/UPSTREAM.md` for provenance and license information.
+Arduino-compatible primitives for embedded applications. Include `<MicroPrimitive.h>` to use the library; types are under the `MicroPrimitive` namespace.
+
+## Features
+
+- **Hashing:** Jenkins one-at-a-time, seeded xorshift integer hash, Xoodyak hash and XOF.
+- **Authentication and derivation:** Xoodyak HMAC and HKDF.
+- **Key agreement:** P-256 and P-192 ECDH using micro-ecc.
+- **Checksums:** Fletcher-16 and Fletcher-32; configurable CRCs and named profiles.
+- **Encoding:** COBS, unsigned LEB128 (ULEB128) and signed LEB128 (SLEB128).
+- **Line coding:** Manchester and 4B/5B.
+- **Random generation:** caller-seeded Xoodoo SpongePRNG and non-cryptographic PCG32.
+
+## Getting started
+
+Install the library in your Arduino libraries directory and include its umbrella header. For example, compute a non-cryptographic Fletcher-16 checksum:
+
+```cpp
+#include <MicroPrimitive.h>
+
+const uint8_t data[] = { 0x01, 0x02, 0x03 };
+const uint16_t checksum = MicroPrimitive::Checksum::Fletcher::Calculator16::Checksum(data, sizeof(data));
+```
+
+The library includes compiled third-party sources; use an Arduino library build rather than copying the umbrella header alone. Crypto primitives are building blocks, not a complete secure communication protocol.
 
 ## Hashing
 
@@ -30,7 +53,9 @@ These are non-cryptographic hashes, suitable for uses such as hash tables, not a
 
 `Crypto::KeyAgreement::P256::Ecdh` and `Crypto::KeyAgreement::P192::Ecdh` wrap micro-ecc P-256 and P-192 ECDH, respectively. P-192 offers roughly 96 bits of classical security versus 128 for P-256; it is a weaker legacy option, not recommended for new designs. Set a cryptographically secure random callback with `SetRandomSource` before calling `GenerateKeyPair`, `ComputePublicKey` or `ComputeSharedSecret`. The callback fills its buffer and returns 1 on success or 0 on failure; a caller-seeded Xoodoo SpongePRNG can supply it. The upstream callback is global and shared between both curves: set it during initialization and do not change it during concurrent operations. Some host platforms have an upstream system RNG by default; embedded callers must provide one. Test-only deterministic generators are not secure.
 
-For P-256, private keys and shared secrets are 32 bytes and public keys are 64 bytes. For P-192, they are 24, 24 and 48 bytes respectively. Values are big-endian; public keys consist of x followed by y, without the SEC1 `04` prefix. Buffers must have the stated sizes and outputs must not overlap inputs or each other. Check every returned status; on operation failure the affected output is cleared, while invalid arguments or an unavailable callback leave output unchanged. Peer points and private-key range are validated before agreement. Private-key validation uses an additional public-key computation. The upstream default ladder rejects the rare valid scalars 1, n-2 and n-1; key generation retries and imported keys can fail. The raw shared secret is not an encryption key: authenticate the peer and use a protocol-specific KDF with context before use. ECDH itself does not authenticate peers or prevent replay.
+For P-256, private keys and shared secrets are 32 bytes and public keys are 64 bytes. For P-192, they are 24, 24 and 48 bytes respectively. Values are big-endian; public keys consist of x followed by y, without the SEC1 `04` prefix. The corresponding size constants are `PrivateKeySize`, `PublicKeySize` and `SharedSecretSize`. `GenerateKeyPair` takes `(publicKey, privateKey)`, `ComputePublicKey` takes `(privateKey, publicKey)`, and `ComputeSharedSecret` takes `(privateKey, peerPublicKey, secret)`.
+
+Buffers must have the stated sizes and outputs must not overlap inputs or each other. Check every returned status; on operation failure the affected output is cleared, while invalid arguments or an unavailable callback leave output unchanged. Peer points and private-key range are validated before agreement. Private-key validation uses an additional public-key computation. The upstream default ladder rejects the rare valid scalars 1, n-2 and n-1; key generation retries and imported keys can fail. The raw shared secret is not an encryption key: authenticate the peer and use a protocol-specific KDF with context before use. ECDH itself does not authenticate peers or prevent replay.
 
 The vendored implementation and license are described in `src/Vendor/micro-ecc/UPSTREAM.md`. Side-channel and stack requirements depend on the target and compiler; see the upstream documentation and measure on the actual device. The upstream implementation uses stack temporaries for private values and does not guarantee their erasure after operations; callers must separately protect and erase their own key and secret buffers.
 
@@ -56,9 +81,9 @@ For a fixed-length message and its correctly checked CRC, these CRCs detect ever
 
 The default decoder checks block structure and capacity but does not reject zero payload bytes; it may leave partial output on error. `Decode<true>` validates the entire packet before writing and leaves output unchanged on error. Both return a status and length. COBS provides framing, not error detection or cryptographic protection.
 
-### ULEB128
+### LEB128
 
-`Encoding::Uleb128::Codec<T>` encodes one unsigned integer of 8, 16, 32, or 64 bits in variable-length groups of 7 bits. Encoding uses the shortest form; decoding also accepts non-minimal encodings within the destination width's maximum encoded size. It provides no integrity or cryptographic protection.
+`Encoding::Uleb128::Codec<T>` and `Encoding::Sleb128::Codec<T>` encode one unsigned or signed integer, respectively, of 8, 16, 32, or 64 bits in variable-length groups of 7 bits. Use the corresponding `uintN_t` or `intN_t` type. `GetEncodedSize` and `MaxEncodedSize` specify buffer sizes; `Encode` and `Decode` return a status, length and value. Encoding uses the shortest form; decoding accepts non-minimal encodings within the destination width's maximum encoded size and reports truncation or overflow. A successful decode consumes one integer and reports its length, leaving any trailing bytes for the caller. Errors return length and value zero; encoding errors leave the output unchanged. Neither codec provides integrity or cryptographic protection.
 
 ## Line coding
 
@@ -81,3 +106,11 @@ The default decoder checks block structure and capacity but does not reject zero
 ### PCG32
 
 `Random::Pcg::Generator32` generates values of 32 bits using a state of 64 bits and an explicitly supplied seed and stream. It is deterministic and supports saving and restoring state. PCG32 is not cryptographically secure and must not be used for keys, tokens, or other security-sensitive randomness.
+
+## Examples and tests
+
+Demonstration sketches are in `examples`; self-tests and benchmarks are in `examples/Tests`. The crypto tests include a combined P-192/P-256 sketch at `examples/Tests/Crypto/Ecc`, plus separate Xoodyak hash, keyed and random sketches. Open the desired sketch and run it on the target; see its serial output for results. Historical measurements and methodology are recorded in [benchmarks/performance-baselines.txt](benchmarks/performance-baselines.txt).
+
+## Licenses and provenance
+
+MicroPrimitive is distributed under the [MIT license](LICENSE). Vendored components have their own notices: [Xoodyak](src/Vendor/lwc-finalists/Xoodyak/UPSTREAM.md), [micro-ecc](src/Vendor/micro-ecc/UPSTREAM.md), and [PCG](src/Random/PCG-LICENSE.txt).

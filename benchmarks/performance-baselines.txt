@@ -23,6 +23,44 @@ The Xoodoo SpongePRNG reseed-boundary self-test passed; upstream system entropy 
 
 The Xoodyak hash benchmark times 32 one-shot 16-byte hashes and 32 absorb-16/squeeze-32 operations. No board capture for it is recorded here yet. All totals include relevant timer, loop and status-check overhead.
 
+## Encoding test baseline
+
+User-provided board capture on 2026-12-08 from `examples/Tests/Encoding`. Board, clock, core and compiler settings were not supplied; compare only with matching device and build settings. COBS, ULEB128 and SLEB128 self-tests passed and the benchmark completed. Timings are total microseconds for 256 iterations, including loop, calls and checks; printing is outside timing. The `bytes` column is the input payload length for COBS and the encoded length for LEB128. Result sums are hexadecimal.
+
+COBS uses the mixed byte pattern `i * 37 + 11`; decode uses the default decoder. ULEB128 values are 0, 128, 16384, 2097152 and UINT32_MAX. SLEB128 values are -1, -65, -8193, -1048577 and INT32_MIN. The COBS result sum accumulates output lengths; the LEB128 encode sum accumulates encoded lengths and the decode sum accumulates values modulo 2^32.
+
+```text
+algorithm,bytes,iterations,total_us,result_sum_hex
+cobs_encode,8,256,7356,900
+cobs_decode,8,256,4200,800
+cobs_encode,16,256,9316,1100
+cobs_decode,16,256,5240,1000
+cobs_encode,64,256,23236,4100
+cobs_decode,64,256,11412,4000
+cobs_encode,128,256,41784,8100
+cobs_decode,128,256,19652,8000
+uleb128_u32_encode,1,256,4928,100
+uleb128_u32_decode,1,256,4772,0
+uleb128_u32_encode,2,256,7044,200
+uleb128_u32_decode,2,256,7104,8000
+uleb128_u32_encode,3,256,9152,300
+uleb128_u32_decode,3,256,11012,400000
+uleb128_u32_encode,4,256,11252,400
+uleb128_u32_decode,4,256,16504,20000000
+uleb128_u32_encode,5,256,13352,500
+uleb128_u32_decode,5,256,23572,FFFFFF00
+sleb128_i32_encode,1,256,5388,100
+sleb128_i32_decode,1,256,6300,FFFFFF00
+sleb128_i32_encode,2,256,7400,200
+sleb128_i32_decode,2,256,8672,FFFFBF00
+sleb128_i32_encode,3,256,9428,300
+sleb128_i32_decode,3,256,11816,FFDFFF00
+sleb128_i32_encode,4,256,11456,400
+sleb128_i32_decode,4,256,15760,EFFFFF00
+sleb128_i32_encode,5,256,13488,500
+sleb128_i32_decode,5,256,17484,0
+```
+
 ## Archived COBS comparison methodology
 
 The following documents the retired experiment, not runnable instructions. `CobsComparison.h`, the three `Ref*_Cobs.h` snapshots, their accompanying notices, and `benchmarks/cobs_comparison_regression.cpp` were removed after approval. Reproducing external comparisons would require reconstructing those references. Use `examples/Tests/Encoding` for continuing COBS correctness and self-relative benchmarks; its clean demo remains in `examples/Encoding`. UartInterface's own codec and call sites are untouched.
