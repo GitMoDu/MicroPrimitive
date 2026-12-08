@@ -3,6 +3,7 @@
 
 #include "Hash/Jenkins.h"
 #include "Hash/SeededXorShiftHash.h"
+#include "Crypto/Hash/Xoodyak.h"
 #include "Checksum/Fletcher.h"
 #include "Crc/Crc.h"
 #include "Encoding/Cobs.h"

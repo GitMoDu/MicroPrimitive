@@ -1,6 +1,6 @@
 # MicroPrimitive
 
-Arduino-compatible, header-only primitives for embedded applications. Include `<MicroPrimitive.h>` to use the library. Types are under the `MicroPrimitive` namespace.
+Arduino-compatible primitives for embedded applications. Include `<MicroPrimitive.h>` to use the library. Types are under the `MicroPrimitive` namespace. Xoodyak uses compiled third-party C and assembly sources; see `src/Vendor/lwc-finalists/Xoodyak/UPSTREAM.md` for provenance and license information.
 
 ## Hashing
 
@@ -13,6 +13,12 @@ These are non-cryptographic hashes, suitable for uses such as hash tables, not a
 ### Seeded xorshift integer hash
 
 `Hash::SeededXorShiftHash` hashes individual unsigned integers with matching seed, input, and output widths of 8, 16, 32, or 64 bits. It is deterministic and does not advance state when hashing. The seed changes an XOR offset, not the input collision pattern. It is non-cryptographic and is not suitable for secrets or authentication.
+
+### Xoodyak hash and XOF
+
+`Crypto::Hash::Xoodyak::Hasher` provides incremental Xoodyak hashing with a 256 bit digest and extendable output. `Digest` writes `DigestSize` bytes without changing the state; `Squeeze` writes the requested number of bytes and advances the XOF state. After squeezing, `Digest` previews the next `DigestSize` bytes. Repeated squeezes continue the output stream; a nonempty update after squeezing starts a new absorb phase. Zero-length updates and squeezes do nothing, unlike LoLa's underlying Xoodyak calls, which can change phase even at length zero. Nonzero-length buffers must be valid; `Digest` and `Hash` require a `DigestSize` byte output buffer.
+
+`Update` accepts bytes or unsigned integers of 8, 16, or 32 bits; integers are absorbed least-significant byte first for LoLa compatibility. `Reset`, `GetState`, and `SetState` support reuse and snapshots. The plain hash is not a MAC; use a separately designed keyed construction for authentication.
 
 ## Checksums and CRCs
 
