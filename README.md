@@ -23,6 +23,8 @@ const uint8_t data[] = { 0x01, 0x02, 0x03 };
 const uint16_t checksum = MicroPrimitive::Checksum::Fletcher::Calculator16::Checksum(data, sizeof(data));
 ```
 
+The [GettingStarted sketch](examples/GettingStarted/GettingStarted.ino) prints the result (`0xA06`) at 115200 baud.
+
 The library includes compiled third-party sources; use an Arduino library build rather than copying the umbrella header alone. Crypto primitives are building blocks, not a complete secure communication protocol.
 
 ## Hashing
@@ -115,7 +117,7 @@ Packed buffers use MSB-first symbols and zero tail padding. Their encoded length
 
 ## Examples and tests
 
-Demonstration sketches are in `examples`; self-tests and benchmarks are in `examples/Tests`. The crypto tests include a combined P-192/P-256 sketch at `examples/Tests/Crypto/Ecc`, plus separate Xoodyak hash, keyed and random sketches. Open the desired sketch and run it on the target; see its serial output for results. Historical measurements and methodology are recorded in [benchmarks/performance-baselines.txt](benchmarks/performance-baselines.txt).
+Start with [GettingStarted](examples/GettingStarted/GettingStarted.ino); self-tests and benchmarks for individual feature groups are in `examples/Tests`. The crypto tests include a combined P-192/P-256 sketch at `examples/Tests/Crypto/Ecc`, plus separate Xoodyak hash, keyed and random sketches. Open the desired sketch and run it on the target; see its serial output for results. Historical measurements and methodology are recorded in [benchmarks/performance-baselines.txt](benchmarks/performance-baselines.txt).
 
 ## Licenses and provenance
 
