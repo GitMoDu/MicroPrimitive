@@ -1,8 +1,7 @@
-#ifndef _MICRO_PRIMITIVE_ENCODING_SLEB128_h
-#define _MICRO_PRIMITIVE_ENCODING_SLEB128_h
+#ifndef _MICRO_PRIMITIVE_ENCODING_SLEB128_CODEC_h
+#define _MICRO_PRIMITIVE_ENCODING_SLEB128_CODEC_h
 
-#include <stddef.h>
-#include <stdint.h>
+#include "Sleb128.h"
 
 namespace MicroPrimitive
 {
@@ -21,15 +20,6 @@ namespace MicroPrimitive
 				template<> struct Sleb128Traits<int64_t> { static constexpr bool Supported = true; using Unsigned = uint64_t; using Wide = uint64_t; };
 			}
 
-			enum class StatusEnum : uint8_t
-			{
-				Ok,
-				InvalidArgument,
-				OutputTooSmall,
-				Truncated,
-				Overflow
-			};
-
 			template<typename T>
 			class Codec
 			{
@@ -38,14 +28,7 @@ namespace MicroPrimitive
 				using Wide = typename Detail::Sleb128Traits<T>::Wide;
 
 			public:
-				struct Result
-				{
-					StatusEnum Code;
-					size_t Length;
-					T Value;
-
-					constexpr bool IsSuccess() const { return Code == StatusEnum::Ok; }
-				};
+				using Result = Sleb128::Result<T>;
 
 				static constexpr size_t MaxEncodedSize = (sizeof(T) * 8 + 6) / 7;
 

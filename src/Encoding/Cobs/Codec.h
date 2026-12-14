@@ -1,8 +1,7 @@
-#ifndef _MICRO_PRIMITIVE_ENCODING_COBS_h
-#define _MICRO_PRIMITIVE_ENCODING_COBS_h
+#ifndef _MICRO_PRIMITIVE_ENCODING_COBS_CODEC_h
+#define _MICRO_PRIMITIVE_ENCODING_COBS_CODEC_h
 
-#include <stddef.h>
-#include <stdint.h>
+#include "Cobs.h"
 #include <string.h>
 
 namespace MicroPrimitive
@@ -11,26 +10,6 @@ namespace MicroPrimitive
 	{
 		namespace Cobs
 		{
-			enum class StatusEnum : uint8_t
-			{
-				Ok,
-				InvalidArgument,
-				OutputTooSmall,
-				InvalidEncoding,
-				SizeOverflow
-			};
-
-			struct Result
-			{
-				StatusEnum Code;
-				size_t Length;
-
-				constexpr bool IsSuccess() const
-				{
-					return Code == StatusEnum::Ok;
-				}
-			};
-
 			// Consistent Overhead Byte Stuffing (COBS) encodes payloads without zero bytes.
 			// Does not append a zero delimiter; decode supports in-place operation.
 			// Default decoding is single-pass; Decode<true> validates before writing.
@@ -82,6 +61,13 @@ namespace MicroPrimitive
 					} while (read != end);
 					*header = code;
 					return { StatusEnum::Ok, static_cast<size_t>(write - encoded) };
+				}
+
+				static Result GetDecodedSize(const void* data, const size_t length)
+				{
+					if (data == nullptr) return { StatusEnum::InvalidArgument, 0 };
+					if (length == 0) return { StatusEnum::InvalidEncoding, 0 };
+					return ValidatePacket(static_cast<const uint8_t*>(data), length);
 				}
 
 				template<bool Validate = false>

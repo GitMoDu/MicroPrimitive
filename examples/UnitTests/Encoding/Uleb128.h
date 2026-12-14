@@ -25,7 +25,7 @@ namespace UnsignedVarintUnitTest
 	{
 		using Codec = MicroPrimitive::Encoding::Uleb128::Codec<T>;
 		const T maximum = static_cast<T>(~static_cast<T>(0));
-		const auto result = Codec::Encode(maximum, Encoded, sizeof(Encoded));
+		const MicroPrimitive::Encoding::Uleb128::Result<T> result = Codec::Encode(maximum, Encoded, sizeof(Encoded));
 		if (!result.IsSuccess() || result.Length != Codec::MaxEncodedSize) return Fail(F("ULEB128 width encode"), sizeof(T));
 		const auto decoded = Codec::Decode(Encoded, result.Length);
 		if (!decoded.IsSuccess() || decoded.Value != maximum || decoded.Length != result.Length)

@@ -107,7 +107,9 @@ For a fixed-length message and its correctly checked CRC, these CRCs detect ever
 
 `Encoding::Cobs::Codec` encodes byte packets without zero bytes. It does not add or remove a zero packet delimiter. Encode requires separate input and output buffers and the capacity returned by `GetEncodedBufferSize`. Decode supports separate buffers or exactly in-place operation.
 
-The default decoder checks block structure and capacity but does not reject zero payload bytes; it may leave partial output on error. `Decode<true>` validates the entire packet before writing and leaves output unchanged on error. Both return a status and length. COBS provides framing, not error detection or cryptographic protection.
+The default decoder checks block structure and capacity but does not reject zero payload bytes; it may leave partial output on error. `Decode<true>` validates the entire packet before writing and leaves output unchanged on error. Both return a status and length. Neither supports size discovery by passing a null output: use `Codec::GetDecodedSize(data, length)` to validate a complete encoded packet and obtain its exact decoded size. COBS provides framing, not error detection or cryptographic protection.
+
+`Encoding::Cobs::StreamDecoder` incrementally decodes zero-delimited frames into a caller-owned buffer. Errors may leave partial output; after an oversized frame, discard input through its delimiter before resetting the decoder. For direct includes, use `Encoding/Cobs/Codec.h` and `Encoding/Cobs/StreamDecoder.h`; `Encoding/Cobs/Cobs.h` contains the shared model only.
 
 ### LEB128
 

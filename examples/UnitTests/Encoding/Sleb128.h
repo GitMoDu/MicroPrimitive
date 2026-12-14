@@ -27,7 +27,7 @@ namespace SignedVarintUnitTest
 			static_cast<T>(-64), static_cast<T>(-1), 0, 63, 64, static_cast<T>(maximum - 1), maximum };
 		for (size_t i = 0; i < sizeof(values) / sizeof(values[0]); ++i)
 		{
-			const auto encoded = WidthCodec::Encode(values[i], Encoded, sizeof(Encoded));
+			const MicroPrimitive::Encoding::Sleb128::Result<T> encoded = WidthCodec::Encode(values[i], Encoded, sizeof(Encoded));
 			if (!encoded.IsSuccess() || encoded.Length != WidthCodec::GetEncodedSize(values[i]) ||
 				encoded.Value != values[i] || encoded.Length > WidthCodec::MaxEncodedSize) return Fail(F("width encode"), i);
 			const auto decoded = WidthCodec::Decode(Encoded, encoded.Length);

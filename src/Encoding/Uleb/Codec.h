@@ -1,8 +1,7 @@
-#ifndef _MICRO_PRIMITIVE_ENCODING_ULEB128_h
-#define _MICRO_PRIMITIVE_ENCODING_ULEB128_h
+#ifndef _MICRO_PRIMITIVE_ENCODING_ULEB128_CODEC_h
+#define _MICRO_PRIMITIVE_ENCODING_ULEB128_CODEC_h
 
-#include <stddef.h>
-#include <stdint.h>
+#include "Uleb128.h"
 
 namespace MicroPrimitive
 {
@@ -22,30 +21,13 @@ namespace MicroPrimitive
 				template<> struct Uleb128Supported<uint64_t> { static constexpr bool Value = true; };
 			}
 
-			enum class StatusEnum : uint8_t
-			{
-				Ok,
-				InvalidArgument,
-				OutputTooSmall,
-				Truncated,
-				Overflow
-			};
-
-
 			template<typename T>
 			class Codec
 			{
 				static_assert(Detail::Uleb128Supported<T>::Value, "ULEB128 requires uint8_t, uint16_t, uint32_t or uint64_t");
 
 			public:
-				struct Result
-				{
-					StatusEnum Code;
-					size_t Length;
-					T Value;
-
-					constexpr bool IsSuccess() const { return Code == StatusEnum::Ok; }
-				};
+				using Result = Uleb128::Result<T>;
 
 				static constexpr size_t MaxEncodedSize = (sizeof(T) * 8 + 6) / 7;
 
